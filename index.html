@@ -3014,61 +3014,15 @@ function saveAutoTemplates(list) {
   try { localStorage.setItem(AUTO_KEY, JSON.stringify(list)); } catch {}
 }
 
-function loadAutoTemplatesFromSheet() {
-  return new Promise((resolve) => {
-    const cbName = '_cb_auto_' + Date.now();
-    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler=${cbName}&gid=${AUTO_TEMPLATE_GID}&nocache=${Date.now()}`;
-    const timer = setTimeout(() => { cleanup(); resolve([]); }, 10000);
-    function cleanup() {
-      delete window[cbName];
-      const s = document.getElementById('_gs_auto');
-      if (s) s.remove();
-      clearTimeout(timer);
-    }
-    window[cbName] = function(json) {
-      cleanup();
-      try {
-        if (json.status !== 'ok') { resolve([]); return; }
-        const cols = json.table.cols;
-        const rows = json.table.rows;
-        const templates = rows.filter(r => r.c && r.c[1] && r.c[1].v).map(r => {
-          const v = (i) => (r.c && r.c[i] && r.c[i].v != null) ? r.c[i].v : '';
-          const parseGvizDate = (i) => {
-            if (!r.c || !r.c[i] || !r.c[i].v) return '';
-            const val = r.c[i].v;
-            if (typeof val === 'string' && val.startsWith('Date(')) {
-              const parts = val.replace('Date(','').replace(')','').split(',').map(Number);
-              return fmtDate(new Date(parts[0], parts[1], parts[2]));
-            }
-            if (r.c[i].f) return r.c[i].f;
-            return String(val);
-          };
-          return {
-            categories: [String(v(1))],
-            category: String(v(1)),
-            assignee: String(v(2)),
-            ecEventLabel: String(v(3)),
-            taskName: String(v(4)),
-            detail: String(v(5)),
-            repeat: String(v(6)),
-            startDate: parseGvizDate(7),
-            dueDays: Number(v(8)) || 0,
-            nextDate: parseGvizDate(9),
-            lastGenerated: parseGvizDate(10),
-          };
-        });
-        _autoTemplatesCache = templates;
-        saveAutoTemplates(templates);
-        resolve(templates);
-      } catch(e) {
-        console.error('[AutoTemplate] parse error', e);
-        resolve([]);
-      }
-    };
-    const s = document.createElement('script');
-    s.id = '_gs_auto';
-    s.src = url;
-    document.body.appendChild(s);
+function loadAutoTemplatesFromGAS() {
+  return gasJsonp('getAutoTemplates', {}).then(result => {
+    const templates = result.templates || [];
+    _autoTemplatesCache = templates;
+    saveAutoTemplates(templates);
+    return templates;
+  }).catch(e => {
+    console.warn('[AutoTemplate] GAS load error', e);
+    return loadAutoTemplates();
   });
 }
 
@@ -3881,7 +3835,7 @@ function ecEventClick(label, start, type) {
 
 
 async function renderAutoTab() {
-  if (!_autoTemplatesCache) await loadAutoTemplatesFromSheet();
+  if (!_autoTemplatesCache) await loadAutoTemplatesFromGAS();
   const templates = loadAutoTemplates();
   const tbody = document.getElementById('autoTableBody');
   if (!templates.length) {
