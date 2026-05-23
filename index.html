@@ -928,6 +928,8 @@ tbody td { padding: 11px 16px; font-size: 13px; vertical-align: middle; }
 const SHEET_ID = '1_2vmXVqXr1H5USJ5m0jv8sN0L5L6RrMz9LwgBp9z_LY';
 const GID = '235656541';
 const SETTING_GID = '939802887';
+const AUTO_TEMPLATE_GID = '1898911664';
+const EC_EVENT_GID = '365675538';
 const STATUSES = ['対応完了', '確認中', '対応中', '未着手'];
 const STATUS_COLORS = { '対応完了': '#10b981', '確認中': '#6366f1', '対応中': '#f59e0b', '未着手': '#94a3b8' };
 
@@ -1179,6 +1181,7 @@ function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
 function init() {
   refreshAllSelects();
   applyFilters();
+  loadEcEventsFromSheet();
 }
 
 // ──────────────────────────────
@@ -2999,11 +3002,74 @@ function updateAutoCatAll() {
   allCb.indeterminate = checkedCount > 0 && checkedCount < items.length;
 }
 
+let _autoTemplatesCache = null;
+
 function loadAutoTemplates() {
+  if (_autoTemplatesCache) return _autoTemplatesCache;
   try { return JSON.parse(localStorage.getItem(AUTO_KEY) || '[]'); } catch { return []; }
 }
+
 function saveAutoTemplates(list) {
+  _autoTemplatesCache = list;
   try { localStorage.setItem(AUTO_KEY, JSON.stringify(list)); } catch {}
+}
+
+function loadAutoTemplatesFromSheet() {
+  return new Promise((resolve) => {
+    const cbName = '_cb_auto_' + Date.now();
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler=${cbName}&gid=${AUTO_TEMPLATE_GID}&nocache=${Date.now()}`;
+    const timer = setTimeout(() => { cleanup(); resolve([]); }, 10000);
+    function cleanup() {
+      delete window[cbName];
+      const s = document.getElementById('_gs_auto');
+      if (s) s.remove();
+      clearTimeout(timer);
+    }
+    window[cbName] = function(json) {
+      cleanup();
+      try {
+        if (json.status !== 'ok') { resolve([]); return; }
+        const cols = json.table.cols;
+        const rows = json.table.rows;
+        const templates = rows.filter(r => r.c && r.c[1] && r.c[1].v).map(r => {
+          const v = (i) => (r.c && r.c[i] && r.c[i].v != null) ? r.c[i].v : '';
+          const parseGvizDate = (i) => {
+            if (!r.c || !r.c[i] || !r.c[i].v) return '';
+            const val = r.c[i].v;
+            if (typeof val === 'string' && val.startsWith('Date(')) {
+              const parts = val.replace('Date(','').replace(')','').split(',').map(Number);
+              return fmtDate(new Date(parts[0], parts[1], parts[2]));
+            }
+            if (r.c[i].f) return r.c[i].f;
+            return String(val);
+          };
+          return {
+            categories: [String(v(1))],
+            category: String(v(1)),
+            assignee: String(v(2)),
+            ecEventLabel: String(v(3)),
+            taskName: String(v(4)),
+            detail: String(v(5)),
+            repeat: String(v(6)),
+            startDate: parseGvizDate(7),
+            dueDays: Number(v(8)) || 0,
+            nextDate: parseGvizDate(9),
+            lastGenerated: parseGvizDate(10),
+          };
+        });
+        _autoTemplatesCache = templates;
+        saveAutoTemplates(templates);
+        resolve(templates);
+      } catch(e) {
+        console.error('[AutoTemplate] parse error', e);
+        resolve([]);
+      }
+    };
+    const s = document.createElement('script');
+    s.id = '_gs_auto';
+    s.src = url;
+    document.body.appendChild(s);
+  });
 }
 
 function nextDateAfter(startDate, repeat, refDate, ecLabel) {
@@ -3539,21 +3605,89 @@ function ecSpecialDayEvents(minD, maxD) {
   return evs;
 }
 
-// ── ECイベント localStorage 管理 ──
-const EC_EVENTS_VERSION = '2026v1';
+// ── ECイベント管理 ──
+let _ecEventsFromSheet = null;
+
 function loadEcEvents() {
+  if (_ecEventsFromSheet) return [..._ecEventsFromSheet];
   try {
-    const ver = localStorage.getItem('ecEventsVersion');
-    const s   = localStorage.getItem('ecEvents');
-    if (s && ver === EC_EVENTS_VERSION) return JSON.parse(s);
+    const s = localStorage.getItem('ecEvents');
+    if (s) return JSON.parse(s);
   } catch(_) {}
-  // バージョン不一致 or 未保存 → デフォルトで初期化
-  saveEcEvents([...EC_EVENTS_DEFAULT]);
   return [...EC_EVENTS_DEFAULT];
 }
 function saveEcEvents(evs) {
-  localStorage.setItem('ecEventsVersion', EC_EVENTS_VERSION);
   localStorage.setItem('ecEvents', JSON.stringify(evs));
+}
+
+function loadEcEventsFromSheet() {
+  return new Promise((resolve) => {
+    const cbName = '_cb_ec_' + Date.now();
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json;responseHandler=${cbName}&gid=${EC_EVENT_GID}&nocache=${Date.now()}`;
+    const timer = setTimeout(() => { cleanup(); resolve(null); }, 10000);
+    function cleanup() {
+      delete window[cbName];
+      const s = document.getElementById('_gs_ec');
+      if (s) s.remove();
+      clearTimeout(timer);
+    }
+    window[cbName] = function(json) {
+      cleanup();
+      try {
+        if (json.status !== 'ok') { resolve(null); return; }
+        const rows = json.table.rows;
+        const events = [];
+        const rakutenColors = {
+          'お買い物マラソン': '#bf1515', 'スーパーSALE': '#e91e63',
+          'ブラックフライデー': '#1a1a2e', 'イーグルス感謝祭': '#1b5e20',
+          '大感謝祭': '#d32f2f', '超ポイントバック祭': '#9c27b0',
+        };
+        const amazonColors = {
+          'スマイルSALE': '#ff9900', 'スマイルSALE 初売り': '#ff9900',
+          'プライムデー': '#0066c0', 'プライム感謝祭': '#00aae4',
+          'ブラックフライデー': '#1a1a2e', '新生活セール': '#2e7d32',
+        };
+        rows.forEach(r => {
+          if (!r.c) return;
+          const gvizDate = (cell) => {
+            if (!cell || !cell.v) return null;
+            const val = cell.v;
+            if (typeof val === 'string' && val.startsWith('Date(')) {
+              const p = val.replace('Date(','').replace(')','').split(',').map(Number);
+              const d = new Date(p[0], p[1], p[2]);
+              return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            }
+            if (cell.f) return cell.f;
+            return null;
+          };
+          const rLabel = r.c[0] && r.c[0].v ? String(r.c[0].v) : '';
+          const rStart = gvizDate(r.c[1]);
+          const rEnd   = gvizDate(r.c[2]);
+          if (rLabel && rStart && rEnd) {
+            events.push({ label: rLabel, start: rStart, end: rEnd, color: rakutenColors[rLabel] || '#bf1515', type: 'rakuten' });
+          }
+          const aLabel = r.c[4] && r.c[4].v ? String(r.c[4].v) : '';
+          const aStart = gvizDate(r.c[5]);
+          const aEnd   = gvizDate(r.c[6]);
+          if (aLabel && aStart && aEnd) {
+            events.push({ label: aLabel, start: aStart, end: aEnd, color: amazonColors[aLabel] || '#e64a00', type: 'amazon' });
+          }
+        });
+        if (events.length) {
+          _ecEventsFromSheet = events;
+          saveEcEvents(events);
+        }
+        resolve(events.length ? events : null);
+      } catch(e) {
+        console.error('[EcEvents] parse error', e);
+        resolve(null);
+      }
+    };
+    const s = document.createElement('script');
+    s.id = '_gs_ec';
+    s.src = url;
+    document.body.appendChild(s);
+  });
 }
 
 function toggleEcPanel() {
@@ -3741,7 +3875,8 @@ function ecEventClick(label, start, type) {
 
 
 
-function renderAutoTab() {
+async function renderAutoTab() {
+  if (!_autoTemplatesCache) await loadAutoTemplatesFromSheet();
   const templates = loadAutoTemplates();
   const tbody = document.getElementById('autoTableBody');
   if (!templates.length) {
