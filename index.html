@@ -2943,10 +2943,9 @@ function postSlackReport() {
   btn.disabled = true;
   btn.textContent = '投稿中...';
 
-  console.log('[Slack] text length:', text.length, 'threadTs:', threadTs);
-  gasJsonp('postSlack', { text, thread_ts: threadTs })
+  gasFormPost('postSlack', { text, thread_ts: threadTs })
     .then(() => {
-      alert('Slackスレッドに投稿しました。');
+      alert('Slackスレッドに投稿しました。Slackで確認してください。');
     })
     .catch(e => {
       alert('投稿に失敗しました: ' + e.message);
@@ -2955,6 +2954,29 @@ function postSlackReport() {
       btn.disabled = false;
       btn.textContent = 'Slackに投稿';
     });
+}
+
+function gasFormPost(action, payload) {
+  return new Promise((resolve) => {
+    const iframe = document.createElement('iframe');
+    iframe.name = '_gasFrame_' + Date.now();
+    iframe.style.display = 'none';
+    document.body.appendChild(iframe);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = GAS_URL;
+    form.target = iframe.name;
+    const addField = (n, v) => {
+      const inp = document.createElement('input');
+      inp.type = 'hidden'; inp.name = n; inp.value = v;
+      form.appendChild(inp);
+    };
+    addField('action', action);
+    addField('data', JSON.stringify(payload));
+    document.body.appendChild(form);
+    form.submit();
+    setTimeout(() => { iframe.remove(); form.remove(); resolve({ status: 'ok' }); }, 3000);
+  });
 }
 
 loadData();
