@@ -2943,9 +2943,18 @@ function postSlackReport() {
   btn.disabled = true;
   btn.textContent = '投稿中...';
 
-  gasFormPost('postSlack', { text, thread_ts: threadTs })
+  const extraTasks = parseExtraTasks();
+  const promises = extraTasks.map(t => gasJsonp('add', t).catch(() => {}));
+
+  Promise.all(promises)
+    .then(() => gasFormPost('postSlack', { text, thread_ts: threadTs }))
     .then(() => {
-      alert('Slackスレッドに投稿しました。Slackで確認してください。');
+      if (extraTasks.length) document.getElementById('jikkoExtraText').value = '';
+      const msg = extraTasks.length
+        ? `Slackに投稿しました。追加タスク${extraTasks.length}件をシートに登録しました。`
+        : 'Slackに投稿しました。Slackで確認してください。';
+      alert(msg);
+      if (extraTasks.length) setTimeout(loadData, 1500);
     })
     .catch(e => {
       alert('投稿に失敗しました: ' + e.message);
@@ -2954,6 +2963,30 @@ function postSlackReport() {
       btn.disabled = false;
       btn.textContent = 'Slackに投稿';
     });
+}
+
+function parseExtraTasks() {
+  const extraText = (document.getElementById('jikkoExtraText')?.value || '').trim();
+  if (!extraText) return [];
+  const person  = document.getElementById('jikkoPersonSel').value;
+  const dateVal = document.getElementById('jikkoDate').value;
+  return extraText.split('\n').filter(Boolean).map(line => {
+    const hMatch = line.trim().match(/(\d+(?:\.\d+)?)\s*h/i);
+    const hours  = hMatch ? parseFloat(hMatch[1]) : 0;
+    const name   = line.trim().replace(/\s*\d+(?:\.\d+)?\s*h\s*$/i, '').trim();
+    return {
+      action: 'add',
+      entryDate: dateVal,
+      category: '',
+      status: '対応完了',
+      taskName: name,
+      detail: '',
+      dueDate: dateVal,
+      workHours: hours,
+      completedDate: dateVal,
+      assignee: person,
+    };
+  });
 }
 
 function gasFormPost(action, payload) {
