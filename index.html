@@ -1015,6 +1015,7 @@ function loadData(silent) {
       console.log('[Dashboard] raw rows:', rawRows, 'parsed tasks:', allTasks.length);
       console.table(allTasks);
       init();
+      loadEcEventsFromSheet().catch(e => console.warn('[EcEvents] load error', e));
     } catch(e) {
       showBanner('データ解析エラー: ' + e.message, 'error');
       console.error('[Dashboard] parse error', e);
@@ -1181,7 +1182,6 @@ function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;'
 function init() {
   refreshAllSelects();
   applyFilters();
-  loadEcEventsFromSheet();
 }
 
 // ──────────────────────────────
@@ -3657,7 +3657,11 @@ function loadEcEventsFromSheet() {
               const d = new Date(p[0], p[1], p[2]);
               return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
             }
-            if (cell.f) return cell.f;
+            if (cell.f) {
+              const m = String(cell.f).match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+              if (m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+              return null;
+            }
             return null;
           };
           const rLabel = r.c[0] && r.c[0].v ? String(r.c[0].v) : '';
