@@ -683,8 +683,9 @@ tbody td { padding: 11px 16px; font-size: 13px; vertical-align: middle; }
 
       <!-- 追加タスク（シートにないタスク） -->
       <div class="section chart-card">
-        <h3>追加タスク <span style="font-size:12px;color:var(--text2);font-weight:400">（シートにないタスク・1行1件）</span></h3>
-        <textarea id="jikkoExtraText" class="jikko-textarea" placeholder="例: 角田市様 電話対応 0.5h"></textarea>
+        <h3>追加タスク <span style="font-size:12px;color:var(--text2);font-weight:400">（シートにないタスク）</span></h3>
+        <div id="jikkoExtraRows"></div>
+        <button class="clear-btn" onclick="addExtraTaskRow()" style="margin-top:8px">＋ 行を追加</button>
       </div>
 
       <!-- 業務報告プレビュー＆投稿 -->
@@ -2836,16 +2837,15 @@ function buildPreview() {
   });
   grandTotal += wipTotal;
 
-  // 追加タスク
-  const extraText = document.getElementById('jikkoExtraText')?.value?.trim();
+  // 追加タスク（構造化入力から）
   let extraLines = [], extraTotal = 0;
-  if (extraText) {
-    extraText.split('\n').filter(Boolean).forEach(l => {
-      const hMatch = l.trim().match(/(\d+(?:\.\d+)?)\s*h/i);
-      if (hMatch) extraTotal += parseFloat(hMatch[1]);
-      extraLines.push(`・${l.trim()}`);
-    });
-  }
+  document.querySelectorAll('.extra-task-row').forEach(row => {
+    const name  = row.querySelector('.extra-task-name')?.value?.trim();
+    const hours = parseFloat(row.querySelector('.extra-task-hours')?.value) || 0;
+    if (!name) return;
+    extraTotal += hours;
+    extraLines.push(`・${name}　${hours}h`);
+  });
   grandTotal += extraTotal;
 
   // ── 出力（順序: 合計時間 → 完了 → 対応中確認中 → 追加） ──
@@ -2884,8 +2884,11 @@ function buildPreview() {
 
 // 入力変化でプレビュー自動更新
 document.addEventListener('input', e => {
-  if (e.target.matches('[data-done-hours],[data-done-comment],[data-wip-comment],#jikkoExtraText'))
+  if (e.target.matches('[data-done-hours],[data-done-comment],[data-wip-comment],.extra-task-name,.extra-task-hours'))
     buildPreview();
+});
+document.addEventListener('change', e => {
+  if (e.target.matches('.extra-task-cat')) buildPreview();
 });
 
 function saveThreadTs() {
@@ -2949,7 +2952,7 @@ function postSlackReport() {
   Promise.all(promises)
     .then(() => gasFormPost('postSlack', { text, thread_ts: threadTs }))
     .then(() => {
-      if (extraTasks.length) document.getElementById('jikkoExtraText').value = '';
+      if (extraTasks.length) document.getElementById('jikkoExtraRows').innerHTML = '';
       const msg = extraTasks.length
         ? `Slackに投稿しました。追加タスク${extraTasks.length}件をシートに登録しました。`
         : 'Slackに投稿しました。Slackで確認してください。';
@@ -2965,19 +2968,39 @@ function postSlackReport() {
     });
 }
 
+function addExtraTaskRow() {
+  const container = document.getElementById('jikkoExtraRows');
+  const cats = getCategories();
+  const row = document.createElement('div');
+  row.className = 'extra-task-row';
+  row.style.cssText = 'display:grid;grid-template-columns:140px 1fr 80px 32px;gap:8px;align-items:center;margin-bottom:6px';
+  row.innerHTML = `
+    <select class="extra-task-cat filter-select" style="font-size:12px">
+      <option value="">カテゴリ</option>
+      ${cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+    </select>
+    <input type="text" class="extra-task-name" placeholder="タスク内容" style="border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:13px;outline:none">
+    <input type="number" class="extra-task-hours" placeholder="時間h" step="0.25" min="0" style="border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:13px;text-align:right;outline:none">
+    <button onclick="this.closest('.extra-task-row').remove();buildPreview()" style="background:none;border:none;cursor:pointer;font-size:16px;color:var(--text2)">✕</button>
+  `;
+  container.appendChild(row);
+}
+
 function parseExtraTasks() {
-  const extraText = (document.getElementById('jikkoExtraText')?.value || '').trim();
-  if (!extraText) return [];
+  const rows = document.querySelectorAll('.extra-task-row');
+  if (!rows.length) return [];
   const person  = document.getElementById('jikkoPersonSel').value;
   const dateVal = document.getElementById('jikkoDate').value;
-  return extraText.split('\n').filter(Boolean).map(line => {
-    const hMatch = line.trim().match(/(\d+(?:\.\d+)?)\s*h/i);
-    const hours  = hMatch ? parseFloat(hMatch[1]) : 0;
-    const name   = line.trim().replace(/\s*\d+(?:\.\d+)?\s*h\s*$/i, '').trim();
-    return {
+  const tasks = [];
+  rows.forEach(row => {
+    const cat   = row.querySelector('.extra-task-cat')?.value || '';
+    const name  = row.querySelector('.extra-task-name')?.value?.trim();
+    const hours = parseFloat(row.querySelector('.extra-task-hours')?.value) || 0;
+    if (!name) return;
+    tasks.push({
       action: 'add',
       entryDate: dateVal,
-      category: '',
+      category: cat,
       status: '対応完了',
       taskName: name,
       detail: '',
@@ -2985,8 +3008,9 @@ function parseExtraTasks() {
       workHours: hours,
       completedDate: dateVal,
       assignee: person,
-    };
+    });
   });
+  return tasks;
 }
 
 function gasFormPost(action, payload) {
