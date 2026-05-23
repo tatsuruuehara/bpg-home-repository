@@ -2797,6 +2797,7 @@ function loadDailyReport() {
 
   document.getElementById('jikkoReportArea').style.display = '';
   buildPreview();
+  detectSlackThread();
 }
 
 function buildPreview() {
@@ -2900,7 +2901,8 @@ function detectSlackThread() {
   const btn = document.getElementById('detectBtn');
   btn.textContent = '検索中...';
   btn.disabled = true;
-  gasJsonp('findThread', {})
+  const dateVal = document.getElementById('jikkoDate').value || '';
+  gasJsonp('findThread', { date: dateVal })
     .then(data => {
       if (data.thread_ts) {
         document.getElementById('jikkoThreadTs').value = data.thread_ts;
