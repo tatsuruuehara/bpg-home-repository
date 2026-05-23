@@ -2943,7 +2943,8 @@ function postSlackReport() {
   btn.disabled = true;
   btn.textContent = '投稿中...';
 
-  gasPost('postSlack', { text, thread_ts: threadTs })
+  console.log('[Slack] text length:', text.length, 'threadTs:', threadTs);
+  gasJsonp('postSlack', { text, thread_ts: threadTs })
     .then(() => {
       alert('Slackスレッドに投稿しました。');
     })
@@ -2954,19 +2955,6 @@ function postSlackReport() {
       btn.disabled = false;
       btn.textContent = 'Slackに投稿';
     });
-}
-
-function gasPost(action, payload) {
-  return fetch(GAS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, ...payload }),
-  })
-  .then(r => r.json())
-  .then(result => {
-    if (result.status === 'ok') return result;
-    throw new Error(result.message || 'GASエラー');
-  });
 }
 
 loadData();
