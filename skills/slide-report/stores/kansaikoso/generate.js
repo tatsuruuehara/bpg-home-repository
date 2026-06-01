@@ -208,35 +208,40 @@ async function generateReport(opts = {}) {
     { priority_display: "★★★", name: "RPP KW最適化", target: "広告効率改善", expected_effect: `ROAS ${pctFmt(rpp.roas_720h)}→1,100%+、CPC引き下げでコスト削減` },
     { priority_display: "★★★", name: `${topProduct.name || "主力商品"}LP・クリエイティブ改善`, target: "購入率改善", expected_effect: "CVR +1.5pt改善で月間売上大幅UP" },
     { priority_display: "★★☆", name: "SKU統合（バリエーション集約）", target: "レビュー集約", expected_effect: "複数SKU→1SKUでレビュー・アクセス集約。検索順位向上" },
-    { priority_display: "★★☆", name: "LINE友だち数拡大", target: "CRMリーチ拡大", expected_effect: "友だち母数拡大でCRM売上UP" },
-    { priority_display: "★☆☆", name: "低効率RPP停止判断", target: "コスト最適化", expected_effect: "ROAS=0 KW除外で損失削減" },
   ];
-
-  S.strategyList(r, {
-    strategies: ai.strategies || defaultStrategies,
-    bottleneck: ai.bottleneck || `ボトルネック: ${topProduct.name || "主力商品"}への売上集中（${topProduct.share || 0}%）と非イベント日のCVR低迷（${nonEventAvgCvr}%）。商品ポートフォリオ分散と常時CVR改善が必要`,
-  });
+  const strategies = ai.strategies || defaultStrategies;
 
   const defaultDetails = [
-    { title: "■ 改善提案① RPP KW最適化", priority: "優先度 ★★★", target: "広告効率改善",
+    { title: "■ 改善提案① RPP KW最適化", priority: "優先度 ★★★",
+      thesis: `広告ROAS ${pctFmt(rpp.roas_720h)}を1,100%+に改善 — KW単位の精緻な入札最適化`,
+      target: "広告効率改善",
       issues: ["低ROAS KWが広告費を圧迫", "ROAS=0%のKWで無駄クリック発生", "高ROAS KWのCPC引き上げ余地あり"],
       actions: ["高ROAS KW（800%超）のCPC引き上げ", "低ROAS KW（200-400%）のCPC引き下げ", "ROAS=0%の高CPC KWを除外設定"],
-      kpis: [{ label: "ROAS（現状）", value: pctFmt(rpp.roas_720h) }, { label: "ROAS（目標）", value: "1,100%+" }, { label: "実施期間", value: "即日〜1週間" }],
+      impact: `ROAS 1,100%+達成で広告費あたり売上が大幅向上。即日着手可能`,
       comment: "KW単位の実績データに基づく精緻な最適化" },
-    { title: `■ 改善提案② ${topProduct.name || "主力商品"}LP改善`, priority: "優先度 ★★★", target: "購入率改善（CVR向上）",
-      product: `対象: ${topProduct.name || "主力商品"}（売上構成比${topProduct.share || 0}%）`,
+    { title: `■ 改善提案② ${topProduct.name || "主力商品"}LP改善`, priority: "優先度 ★★★",
+      thesis: `売上構成比${topProduct.share || 0}%の主力商品CVRを+1.5pt改善し月間売上を最大化`,
+      target: "購入率改善（CVR向上）",
       issues: ["ファーストビューの訴求力不足", "商品説明文が長文テキストのみ", "限定感・緊急性の訴求が不足"],
       actions: ["ヒーロー画像をUSPコピー付きに刷新", "競合比較表を商品説明上部に追加", "「残りわずか」バッジ画像を追加"],
-      kpis: [{ label: "CVR（現状）", value: products.length > 0 ? pctFmt(products[0].access > 0 ? products[0].orders / products[0].access * 100 : 0) : "-" }, { label: "CVR（目標）", value: "+1.5pt改善" }, { label: "実施期間", value: "2週間" }],
-      comment: `売上構成比${topProduct.share || 0}%の主力商品。CVR改善で大きなインパクト` },
-    { title: "■ 改善提案③ SKU統合", priority: "優先度 ★★☆", target: "レビュー・アクセス集約",
+      impact: `CVR +1.5pt改善で月間売上 大幅UP。売上構成比${topProduct.share || 0}%の主力商品のため波及効果大`,
+      comment: `対象: ${topProduct.name || "主力商品"}（売上構成比${topProduct.share || 0}%）` },
+    { title: "■ 改善提案③ SKU統合", priority: "優先度 ★★☆",
+      thesis: "複数SKUに分散したレビュー・アクセスを1SKUに集約し検索順位を向上",
+      target: "レビュー・アクセス集約",
       issues: ["主力商品が複数SKUに分散", "SKU分散で検索順位に不利"],
       actions: ["バリエーション機能で1SKUに統合", "統合後の検索順位モニタリング"],
-      kpis: [{ label: "レビュー集約効果", value: "検索順位向上" }, { label: "実施期間", value: "3週間" }],
+      impact: "SKU統合でレビュー数集約→検索順位向上→自然検索アクセスUPの好循環",
       comment: "SKU統合は楽天SEOの基本施策" },
   ];
+  const details = ai.strategyDetails || defaultDetails;
 
-  (ai.strategyDetails || defaultDetails).forEach(sd => S.strategyDetail(r, sd));
+  // Progressive Disclosure: Overview → (Highlight → Detail) × N
+  S.proposalOverview(r, { strategies });
+  details.forEach((sd, i) => {
+    S.proposalHighlight(r, { strategies, activeIndex: i });
+    S.proposalDetailWac(r, sd);
+  });
 
   const nextMonth = parseInt(rmMonth) + 1 > 12 ? 1 : parseInt(rmMonth) + 1;
   S.schedule(r, {
