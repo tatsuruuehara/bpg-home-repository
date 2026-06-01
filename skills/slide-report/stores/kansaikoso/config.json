@@ -1,0 +1,18 @@
+{
+  "storeId": "kansaikoso",
+  "clientName": "関西酵素",
+  "functionUrl": "https://fetchkansaikosoreport-4wjdy5couq-an.a.run.app",
+  "spreadsheetId": "16ap6stQVbrHlbNFU5P1WBFBxwUIwAng8rjPzmWslnqE",
+  "slidesFileId": null,
+  "monthlyTarget": 5000000,
+  "adBudgetTarget": 100000,
+  "adSalesTarget": 800000,
+  "orgSalesTarget": 4200000,
+  "roasTarget": 800,
+  "calendarKeywords": ["関西酵素", "kansaikoso"],
+  "theme": "cards",
+  "coverTitle": "{clientName}様 {month}月度 定例報告書",
+  "footerText": "Local E-commerce & Marketing Company",
+  "logo": "assets/cards_logo.png",
+  "driveFolderId": "1SSVCAdjusj1_ueTFXhC_TRP0pfOoQeWg"
+}

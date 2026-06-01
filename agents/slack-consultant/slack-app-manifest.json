@@ -1,0 +1,50 @@
+{
+  "display_information": {
+    "name": "CARDS AI Consultant",
+    "description": "社内ナレッジに基づく世界トップクラスのAIコンサルタント。Slackログ・議事録をソースに的確な回答を提供。",
+    "background_color": "#1a1a2e",
+    "long_description": "Google Drive上のSlackログと各社議事録をナレッジベースとし、メンションされると世界トップクラスのコンサルタントとして回答するAIエージェントです。\n\nEC・D2C・リテール領域の専門知識を持ち、データドリブンな意思決定をサポートします。Issue → So What → Why So → Next Action のフレームワークで的確な提案を行います。"
+  },
+  "features": {
+    "app_home": {
+      "home_tab_enabled": true,
+      "messages_tab_enabled": true,
+      "messages_tab_read_only_enabled": false
+    },
+    "bot_user": {
+      "display_name": "AI Consultant",
+      "always_online": true
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "app_mentions:read",
+        "chat:write",
+        "chat:write.customize",
+        "users:read",
+        "channels:history",
+        "groups:history",
+        "im:history",
+        "channels:read",
+        "groups:read"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "bot_events": [
+        "app_mention",
+        "message.channels",
+        "message.groups",
+        "message.im"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": false
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": true,
+    "token_rotation_enabled": false
+  }
+}
