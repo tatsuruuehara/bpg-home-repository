@@ -100,6 +100,8 @@ def index_documents(documents):
                     "file_id": doc["id"],
                     "file_name": doc["name"],
                     "source_type": doc["source_type"],
+                    "channel_name": doc.get("channel_name", ""),
+                    "channel_id": doc.get("channel_id", ""),
                     "modified_time": doc.get("modified_time", ""),
                     "chunk_index": i,
                     "total_chunks": len(chunks),

@@ -12,7 +12,7 @@ from slack_bolt.adapter.socket_mode import SocketModeHandler
 import config
 import consultant
 import knowledge_base
-import drive_indexer
+import slack_indexer
 
 logging.basicConfig(
     level=logging.INFO,
@@ -99,33 +99,30 @@ def handle_message(event):
     pass
 
 
-def _run_sync():
-    """Run Drive sync and re-index."""
+def _run_sync(days_back=None):
+    """Run Slack API sync and re-index."""
     try:
-        logger.info("Starting Drive sync...")
-        docs = drive_indexer.fetch_all_documents()
-        if docs:
-            count = knowledge_base.index_documents(docs)
-            return f"✅ 同期完了: {len(docs)}ファイル → {count}チャンク をインデックスしました"
-        return "⚠️ ドキュメントが見つかりませんでした"
+        logger.info("Starting Slack API sync...")
+        count = slack_indexer.sync(days_back=days_back)
+        return f"✅ 同期完了: {count}チャンク をインデックスしました"
     except Exception as e:
         logger.error(f"Sync failed: {e}", exc_info=True)
         return f"❌ 同期エラー: {e}"
 
 
 def _periodic_sync():
-    """Background thread for periodic Drive sync."""
+    """Background thread for periodic incremental sync."""
     while True:
         time.sleep(SYNC_INTERVAL_HOURS * 3600)
-        logger.info("Running periodic sync...")
-        _run_sync()
+        logger.info("Running periodic sync (last 7 days)...")
+        _run_sync(days_back=7)
 
 
 def initial_setup():
-    """Run initial document sync if knowledge base is empty."""
+    """Run initial sync if knowledge base is empty."""
     stats = knowledge_base.get_stats()
     if stats["total_chunks"] == 0:
-        logger.info("Knowledge base is empty. Running initial sync...")
+        logger.info("Knowledge base is empty. Running initial full sync from Slack API...")
         result = _run_sync()
         logger.info(result)
     else:
@@ -144,7 +141,7 @@ def main():
 
     sync_thread = threading.Thread(target=_periodic_sync, daemon=True)
     sync_thread.start()
-    logger.info(f"Periodic sync scheduled every {SYNC_INTERVAL_HOURS} hours")
+    logger.info(f"Periodic sync every {SYNC_INTERVAL_HOURS}h (incremental: last 7 days)")
 
     handler = SocketModeHandler(app, config.SLACK_APP_TOKEN)
     logger.info("Bot is ready! Listening for mentions...")
