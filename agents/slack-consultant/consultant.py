@@ -1,14 +1,14 @@
-"""World-class consultant persona powered by Claude."""
+"""World-class consultant persona powered by Claude Code CLI."""
 
 import logging
-from anthropic import Anthropic
+import subprocess
+import json
 
-import config
 import knowledge_base
 
 logger = logging.getLogger(__name__)
 
-client = Anthropic(api_key=config.ANTHROPIC_API_KEY)
+CLAUDE_CMD = "/Applications/cmux.app/Contents/Resources/bin/claude"
 
 SYSTEM_PROMPT = """あなたは世界トップクラスの経営コンサルタント「CARDS AI Consultant」です。
 
@@ -57,6 +57,24 @@ SYSTEM_PROMPT = """あなたは世界トップクラスの経営コンサルタ�
 - わからないことは「わからない」と言う。ハルシネーションは最大の罪"""
 
 
+def _call_claude(prompt):
+    """Call Claude Code CLI and return the response text."""
+    full_prompt = f"{SYSTEM_PROMPT}\n\n---\n\n{prompt}"
+
+    result = subprocess.run(
+        [CLAUDE_CMD, "-p", full_prompt, "--output-format", "text"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    if result.returncode != 0:
+        logger.error(f"Claude CLI error: {result.stderr}")
+        raise RuntimeError(f"Claude CLI failed: {result.stderr[:200]}")
+
+    return result.stdout.strip()
+
+
 def generate_response(question, user_name=None, channel_context=None):
     """Generate a consultant-grade response using RAG."""
     search_results = knowledge_base.search(question, n_results=10)
@@ -78,10 +96,7 @@ def generate_response(question, user_name=None, channel_context=None):
 
     user_label = f"{user_name}さん" if user_name else "クライアント"
 
-    messages = [
-        {
-            "role": "user",
-            "content": f"""以下の社内ナレッジを参照して、{user_label}からの質問に回答してください。
+    prompt = f"""以下の社内ナレッジを参照して、{user_label}からの質問に回答してください。
 
 ## 参照ナレッジ
 {context_block}
@@ -93,18 +108,9 @@ def generate_response(question, user_name=None, channel_context=None):
 - ナレッジに含まれる情報を最大限活用して回答すること
 - ナレッジにない情報は推測と明記するか、「確認が必要」と伝えること
 - 回答は簡潔に、しかし必要十分な情報を含めること
-- Slackでの返信なので、長すぎず読みやすいフォーマットで""",
-        }
-    ]
+- Slackでの返信なので、長すぎず読みやすいフォーマットで"""
 
-    response = client.messages.create(
-        model=config.CLAUDE_MODEL,
-        max_tokens=2048,
-        system=SYSTEM_PROMPT,
-        messages=messages,
-    )
-
-    answer = response.content[0].text
+    answer = _call_claude(prompt)
 
     if sources:
         source_list = "\n".join(f"• {s}" for s in sorted(sources)[:5])
@@ -124,25 +130,13 @@ def generate_summary(topic):
         f"【{r['metadata']['file_name']}】\n{r['text']}" for r in results
     )
 
-    messages = [
-        {
-            "role": "user",
-            "content": f"""以下のナレッジから「{topic}」について要約してください。
+    prompt = f"""以下のナレッジから「{topic}」について要約してください。
 
 {context}
 
 要約の形式:
 - 現状の要点（3-5項目）
 - 課題・リスク
-- 推奨アクション""",
-        }
-    ]
+- 推奨アクション"""
 
-    response = client.messages.create(
-        model=config.CLAUDE_MODEL,
-        max_tokens=2048,
-        system=SYSTEM_PROMPT,
-        messages=messages,
-    )
-
-    return response.content[0].text
+    return _call_claude(prompt)
