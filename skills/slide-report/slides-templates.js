@@ -820,68 +820,76 @@ function strategyDetail(r, sd) {
 }
 
 // ── Progressive Disclosure（Wacworks型） ──
+// Overview/Highlight: 縦並びフルワイド行（左に番号丸、右にタイトル+概要）
+// Detail: テーゼ見出し + データ根拠(左) & インパクト赤ボックス(右)横並び
 
-function _drawStrategyCards(r, sid, strategies, activeIndex) {
+function _drawStrategyRows(r, sid, strategies, activeIndex, forceStartY) {
   const marginX = cx(CA.w);
   const n = strategies.length;
-  const gap = n <= 3 ? 0.35 : 0.25;
-  const cardW = (CA.w - gap * (n - 1)) / n;
-  const cardH = Math.min(4.8, CA.h - 0.2);
-  const startY = cy(cardH);
+  const gap = 0.15;
+  const availH = forceStartY ? (CA.bottom - forceStartY) : CA.h;
+  const rowH = Math.min(1.3, (availH - gap * (n - 1)) / n);
+  const blockH = n * rowH + (n - 1) * gap;
+  const startY = forceStartY || cy(blockH);
+  const circSize = 0.55;
+  const textX = marginX + circSize + 0.5;
+  const textW = CA.w - circSize - 0.7;
 
   strategies.forEach((st, i) => {
     const isActive = i === activeIndex;
-    const x = marginX + i * (cardW + gap);
+    const rowY = startY + i * (rowH + gap);
     const cardColor = isActive ? "FE3939" : T.brand;
 
-    r.addShadow(sid, x, startY, cardW, cardH);
+    r.addShadow(sid, marginX, rowY, CA.w, rowH);
     const bg = r.uid("bg");
-    r.roundRect(sid, bg, x, startY, cardW, cardH);
+    r.roundRect(sid, bg, marginX, rowY, CA.w, rowH);
     r.fillShape(bg, cardColor);
 
-    const circSize = 0.65;
-    const circX = x + (cardW - circSize) / 2;
+    const circY = rowY + (rowH - circSize) / 2;
     const circ = r.uid("ci");
-    r.ellipse(sid, circ, circX, startY + 0.35, circSize, circSize);
+    r.ellipse(sid, circ, marginX + 0.25, circY, circSize, circSize);
     r.fillShape(circ, isActive ? T.textWhite : T.orange);
     const cn = r.uid("cn");
-    r.textBox(sid, cn, circX, startY + 0.35, circSize, circSize);
+    r.textBox(sid, cn, marginX + 0.25, circY, circSize, circSize);
     r.setText(cn, String(i + 1));
-    r.styleText(cn, { fontSize: 24, color: isActive ? "FE3939" : T.textWhite, bold: true });
+    r.styleText(cn, { fontSize: 20, color: isActive ? "FE3939" : T.textWhite, bold: true });
     r.alignText(cn, "CENTER");
     r.valignText(cn, "MIDDLE");
 
     const tt = r.uid("tt");
-    r.textBox(sid, tt, x + 0.2, startY + 1.2, cardW - 0.4, 0.7);
+    r.textBox(sid, tt, textX, rowY + 0.1, textW, 0.4);
     r.setText(tt, st.name);
-    r.styleText(tt, { fontSize: cardW < 3 ? 12 : 14, color: T.textWhite, bold: true });
-    r.alignText(tt, "CENTER");
+    r.styleText(tt, { fontSize: 15, color: T.textWhite, bold: true });
     r.valignText(tt, "MIDDLE");
 
     const desc = st.description || st.expected_effect || "";
-    const points = Array.isArray(desc) ? desc : desc.split(/[、。\n]/).filter(s => s.trim());
-    const bodyTop = startY + 2.1;
-    const bodyH = cardH - 2.3;
-    const lineH = points.length > 0 ? Math.min(0.65, bodyH / points.length) : bodyH;
-    points.forEach((pt, j) => {
-      const py = bodyTop + j * lineH;
-      const dot = r.uid("dot");
-      r.ellipse(sid, dot, x + 0.25, py + (lineH - 0.12) / 2, 0.12, 0.12);
-      r.fillShape(dot, isActive ? "FFB0B0" : T.orange);
-      const tx = r.uid("tx");
-      r.textBox(sid, tx, x + 0.5, py, cardW - 0.7, lineH);
-      r.setText(tx, pt.trim());
-      r.styleText(tx, { fontSize: 10, color: isActive ? "FFD0D0" : "C0C8D8" });
-      r.valignText(tx, "MIDDLE");
-    });
+    const descText = Array.isArray(desc) ? desc.join("　") : desc;
+    if (descText && rowH > 0.7) {
+      const dt = r.uid("dt");
+      r.textBox(sid, dt, textX, rowY + 0.5, textW, rowH - 0.6);
+      r.setText(dt, descText);
+      r.styleText(dt, { fontSize: 11, color: isActive ? "FFD0D0" : "C0C8D8" });
+      r.valignText(dt, "TOP");
+    }
   });
 }
 
-function proposalOverview(r, { strategies, title }) {
+function proposalOverview(r, { strategies, title, thesis }) {
   r.pn++;
   const sid = r.newSlide("propovw");
-  r.contentSlide(sid, title || "■ 改善施策");
-  _drawStrategyCards(r, sid, strategies, -1);
+  r.contentSlide(sid, title || "■ 具体的な改善内容");
+  const marginX = cx(CA.w);
+  if (thesis) {
+    const thH = 0.7;
+    const thTxt = r.uid("ovth");
+    r.textBox(sid, thTxt, marginX + 0.1, CA.top, CA.w - 0.2, thH);
+    r.setText(thTxt, thesis);
+    r.styleText(thTxt, { fontSize: 15, color: T.brand, bold: true });
+    r.valignText(thTxt, "MIDDLE");
+    _drawStrategyRows(r, sid, strategies, -1, CA.top + thH + 0.1);
+  } else {
+    _drawStrategyRows(r, sid, strategies, -1);
+  }
 }
 
 function proposalHighlight(r, { strategies, activeIndex, title }) {
@@ -889,7 +897,7 @@ function proposalHighlight(r, { strategies, activeIndex, title }) {
   const sid = r.newSlide("prophi");
   const st = strategies[activeIndex];
   r.contentSlide(sid, title || `■ 改善提案${activeIndex + 1} — ${st.name}`);
-  _drawStrategyCards(r, sid, strategies, activeIndex);
+  _drawStrategyRows(r, sid, strategies, activeIndex);
 }
 
 function proposalDetailWac(r, sd) {
@@ -898,56 +906,55 @@ function proposalDetailWac(r, sd) {
   r.contentSlide(sid, sd.title);
   const marginX = cx(CA.w);
 
-  const thesisH = 0.9;
-  const thesisGap = 0.2;
-  const impactH = 0.9;
-  const impactGap = 0.2;
-  const hasComment = !!(sd.comment && sd.impact);
-  const commentH = hasComment ? 0.6 : 0;
-  const commentGap = hasComment ? 0.15 : 0;
-  const evidenceH = CA.h - thesisH - thesisGap - impactH - impactGap - commentH - commentGap;
+  const thesisH = 0.75;
+  const thesisGap = 0.15;
   let curY = CA.top;
 
-  const thBg = r.uid("thbg");
-  r.roundRect(sid, thBg, marginX, curY, CA.w, thesisH);
-  r.fillShape(thBg, "F0F1F5");
-  const accentBar = r.uid("acc");
-  r.rect(sid, accentBar, marginX, curY, 0.08, thesisH);
-  r.fillShape(accentBar, T.orange);
+  // Thesis（太字テーゼ、中央揃え）
   const thTxt = r.uid("th");
-  r.textBox(sid, thTxt, marginX + 0.3, curY + 0.05, CA.w - 0.6, thesisH - 0.1);
+  r.textBox(sid, thTxt, marginX + 0.1, curY, CA.w - 0.2, thesisH);
   r.setText(thTxt, sd.thesis || sd.target || "");
-  r.styleText(thTxt, { fontSize: 20, color: T.brand, bold: true });
+  r.styleText(thTxt, { fontSize: 18, color: T.textBlack, bold: true });
+  r.alignText(thTxt, "CENTER");
   r.valignText(thTxt, "MIDDLE");
   curY += thesisH + thesisGap;
 
-  if (sd.evidence && sd.evidence.length > 0) {
-    const evN = sd.evidence.length;
-    const evGap = 0.2;
-    const evCardW = (CA.w - evGap * (evN - 1)) / evN;
-    sd.evidence.forEach((ev, i) => {
-      const ex = marginX + i * (evCardW + evGap);
-      r.addShadow(sid, ex, curY, evCardW, evidenceH);
-      const evBg = r.uid("evbg");
-      r.roundRect(sid, evBg, ex, curY, evCardW, evidenceH);
-      r.fillShape(evBg, T.white);
-      const evL = r.uid("evl");
-      r.textBox(sid, evL, ex + 0.15, curY + 0.12, evCardW - 0.3, 0.3);
-      r.setText(evL, ev.label);
-      r.styleText(evL, { fontSize: 11, color: T.label, bold: true });
-      r.alignText(evL, "CENTER");
-      const evV = r.uid("evv");
-      r.textBox(sid, evV, ex + 0.15, curY + 0.45, evCardW - 0.3, evidenceH - 0.6);
-      r.setText(evV, String(ev.value));
-      r.styleText(evV, { fontSize: 22, color: T.brand, bold: true });
-      r.alignText(evV, "CENTER");
-      r.valignText(evV, "MIDDLE");
+  const bodyH = CA.bottom - curY;
+
+  // データテーブル（sd.table があれば優先）
+  if (sd.table && sd.table.header && sd.table.rows) {
+    const tblRows = sd.table.rows;
+    const totalRows = tblRows.length + 1;
+    const rh = Math.min(0.42, (bodyH - 0.1) / totalRows);
+    r.addTextTable(sid, marginX, curY, CA.w, sd.table.header.length, sd.table.header, tblRows, {
+      rh, headerFontSize: 10, dataFontSize: 9,
     });
+    // インパクト赤ボックス（右下に重ねて配置）
+    if (sd.impact) {
+      const impW = 4.5;
+      const impH = 0.7;
+      const impX = marginX + CA.w - impW;
+      const impY = CA.bottom - impH;
+      const impBg = r.uid("imp");
+      r.roundRect(sid, impBg, impX, impY, impW, impH);
+      r.fillShape(impBg, "FE3939");
+      const impTxt = r.uid("impt");
+      r.textBox(sid, impTxt, impX + 0.15, impY, impW - 0.3, impH);
+      r.setText(impTxt, sd.impact);
+      r.styleText(impTxt, { fontSize: 14, color: T.textWhite, bold: true });
+      r.alignText(impTxt, "CENTER");
+      r.valignText(impTxt, "MIDDLE");
+    }
   } else if (sd.issues && sd.actions) {
-    const halfW = (CA.w - 0.4) / 2;
-    r.addShadow(sid, marginX, curY, halfW, evidenceH);
+    // 課題/アクション2パネル（フル幅）+ 右下にインパクトボックス
+    const impH = sd.impact ? 0.8 : 0;
+    const impGap = sd.impact ? 0.15 : 0;
+    const panelH = bodyH - impH - impGap;
+    const halfW = (CA.w - 0.3) / 2;
+    // 課題パネル
+    r.addShadow(sid, marginX, curY, halfW, panelH);
     const ibg = r.uid("ibg");
-    r.roundRect(sid, ibg, marginX, curY, halfW, evidenceH);
+    r.roundRect(sid, ibg, marginX, curY, halfW, panelH);
     r.fillShape(ibg, T.white);
     const ih = r.uid("ih");
     r.rect(sid, ih, marginX, curY, halfW, 0.38);
@@ -957,11 +964,11 @@ function proposalDetailWac(r, sd) {
     r.setText(iht, "現状の課題");
     r.styleText(iht, { fontSize: 12, color: T.textWhite, bold: true });
     const issueTop = curY + 0.46;
-    const issueLh = Math.min(0.55, (evidenceH - 0.55) / sd.issues.length);
-    sd.issues.forEach((issue, i) => {
-      const py = issueTop + i * issueLh;
+    const issueLh = Math.min(0.6, (panelH - 0.55) / sd.issues.length);
+    sd.issues.forEach((issue, idx) => {
+      const py = issueTop + idx * issueLh;
       const dot = r.uid("dot");
-      r.ellipse(sid, dot, marginX + 0.22, py + (issueLh - 0.12) / 2, 0.12, 0.12);
+      r.ellipse(sid, dot, marginX + 0.2, py + (issueLh - 0.14) / 2, 0.14, 0.14);
       r.fillShape(dot, T.orange);
       const tx = r.uid("tx");
       r.textBox(sid, tx, marginX + 0.45, py, halfW - 0.65, issueLh);
@@ -969,58 +976,51 @@ function proposalDetailWac(r, sd) {
       r.styleText(tx, { fontSize: 11, color: T.textBlack });
       r.valignText(tx, "MIDDLE");
     });
-    const rightX = marginX + halfW + 0.4;
-    r.addShadow(sid, rightX, curY, halfW, evidenceH);
+    // アクションパネル
+    const actX = marginX + halfW + 0.3;
+    r.addShadow(sid, actX, curY, halfW, panelH);
     const abg = r.uid("abg");
-    r.roundRect(sid, abg, rightX, curY, halfW, evidenceH);
+    r.roundRect(sid, abg, actX, curY, halfW, panelH);
     r.fillShape(abg, T.white);
     const ah = r.uid("ah");
-    r.rect(sid, ah, rightX, curY, halfW, 0.38);
+    r.rect(sid, ah, actX, curY, halfW, 0.38);
     r.fillShape(ah, "197A4B");
     const aht = r.uid("aht");
-    r.textBox(sid, aht, rightX + 0.15, curY, halfW - 0.3, 0.38);
+    r.textBox(sid, aht, actX + 0.15, curY, halfW - 0.3, 0.38);
     r.setText(aht, "改善アクション");
     r.styleText(aht, { fontSize: 12, color: T.textWhite, bold: true });
     const actTop = curY + 0.46;
-    const actLh = Math.min(0.55, (evidenceH - 0.55) / sd.actions.length);
-    sd.actions.forEach((act, i) => {
-      const py = actTop + i * actLh;
+    const actLh = Math.min(0.6, (panelH - 0.55) / sd.actions.length);
+    sd.actions.forEach((act, idx) => {
+      const py = actTop + idx * actLh;
       const nb = r.uid("nb");
-      r.rect(sid, nb, rightX + 0.18, py + (actLh - 0.26) / 2, 0.26, 0.26);
+      r.rect(sid, nb, actX + 0.18, py + (actLh - 0.26) / 2, 0.26, 0.26);
       r.fillShape(nb, T.orange);
       const nbt = r.uid("nbt");
-      r.textBox(sid, nbt, rightX + 0.18, py + (actLh - 0.26) / 2, 0.26, 0.26);
-      r.setText(nbt, String(i + 1));
+      r.textBox(sid, nbt, actX + 0.18, py + (actLh - 0.26) / 2, 0.26, 0.26);
+      r.setText(nbt, String(idx + 1));
       r.styleText(nbt, { fontSize: 10, color: T.textWhite, bold: true });
       r.alignText(nbt, "CENTER");
       r.valignText(nbt, "MIDDLE");
       const tx = r.uid("tx");
-      r.textBox(sid, tx, rightX + 0.55, py, halfW - 0.75, actLh);
+      r.textBox(sid, tx, actX + 0.55, py, halfW - 0.75, actLh);
       r.setText(tx, act);
       r.styleText(tx, { fontSize: 11, color: T.textBlack });
       r.valignText(tx, "MIDDLE");
     });
-  }
-  curY += evidenceH + impactGap;
-
-  const impBg = r.uid("imp");
-  r.roundRect(sid, impBg, marginX, curY, CA.w, impactH);
-  r.fillShape(impBg, "FE3939");
-  const impIcon = r.uid("impi");
-  r.textBox(sid, impIcon, marginX + 0.3, curY, 0.5, impactH);
-  r.setText(impIcon, "▲");
-  r.styleText(impIcon, { fontSize: 18, color: T.textWhite, bold: true });
-  r.valignText(impIcon, "MIDDLE");
-  const impTxt = r.uid("impt");
-  r.textBox(sid, impTxt, marginX + 0.75, curY, CA.w - 1.05, impactH);
-  r.setText(impTxt, sd.impact || sd.expected_effect || sd.comment || "");
-  r.styleText(impTxt, { fontSize: 16, color: T.textWhite, bold: true });
-  r.valignText(impTxt, "MIDDLE");
-  curY += impactH + commentGap;
-
-  if (hasComment) {
-    const remainH = CA.bottom - curY;
-    if (remainH > 0.2) r.addMessage(sid, sd.comment, marginX + 0.2, curY, CA.w - 0.4, Math.min(commentH, remainH), { fontSize: msgFontSize(sd.comment) });
+    // インパクト赤ボックス（下部フル幅）
+    if (sd.impact) {
+      const impY = curY + panelH + impGap;
+      const impBg = r.uid("imp");
+      r.roundRect(sid, impBg, marginX, impY, CA.w, impH);
+      r.fillShape(impBg, "FE3939");
+      const impTxt = r.uid("impt");
+      r.textBox(sid, impTxt, marginX + 0.3, impY, CA.w - 0.6, impH);
+      r.setText(impTxt, sd.impact);
+      r.styleText(impTxt, { fontSize: 15, color: T.textWhite, bold: true });
+      r.alignText(impTxt, "CENTER");
+      r.valignText(impTxt, "MIDDLE");
+    }
   }
 }
 

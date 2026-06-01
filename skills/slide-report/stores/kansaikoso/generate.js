@@ -211,33 +211,46 @@ async function generateReport(opts = {}) {
   ];
   const strategies = ai.strategies || defaultStrategies;
 
+  const sectionNum = "6";
+
+  // RPP KW詳細: 実データテーブル（商品別ROAS）
+  const rppTableRows = productBidding.slice(0, 8).map(p => [
+    p.name, yen(p.cost), numFmt(p.clicks), yen(p.cpc), yen(p.sales_720h), pctFmt(p.roas_720h), p.judge,
+  ]);
+
+  // 商品改善詳細: 実データテーブル（商品別CVR・アクセス）
+  const prodTableRows = products.slice(0, 8).map(p => [
+    p.name, yen(p.sales), numFmt(p.orders), numFmt(p.access),
+    p.access > 0 ? pctFmt(p.orders / p.access * 100) : "-", `${p.share}%`,
+  ]);
+
   const defaultDetails = [
-    { title: "■ 改善提案① RPP KW最適化", priority: "優先度 ★★★",
-      thesis: `広告ROAS ${pctFmt(rpp.roas_720h)}を1,100%+に改善 — KW単位の精緻な入札最適化`,
-      target: "広告効率改善",
-      issues: ["低ROAS KWが広告費を圧迫", "ROAS=0%のKWで無駄クリック発生", "高ROAS KWのCPC引き上げ余地あり"],
-      actions: ["高ROAS KW（800%超）のCPC引き上げ", "低ROAS KW（200-400%）のCPC引き下げ", "ROAS=0%の高CPC KWを除外設定"],
-      impact: `ROAS 1,100%+達成で広告費あたり売上が大幅向上。即日着手可能`,
-      comment: "KW単位の実績データに基づく精緻な最適化" },
-    { title: `■ 改善提案② ${topProduct.name || "主力商品"}LP改善`, priority: "優先度 ★★★",
-      thesis: `売上構成比${topProduct.share || 0}%の主力商品CVRを+1.5pt改善し月間売上を最大化`,
-      target: "購入率改善（CVR向上）",
-      issues: ["ファーストビューの訴求力不足", "商品説明文が長文テキストのみ", "限定感・緊急性の訴求が不足"],
-      actions: ["ヒーロー画像をUSPコピー付きに刷新", "競合比較表を商品説明上部に追加", "「残りわずか」バッジ画像を追加"],
-      impact: `CVR +1.5pt改善で月間売上 大幅UP。売上構成比${topProduct.share || 0}%の主力商品のため波及効果大`,
-      comment: `対象: ${topProduct.name || "主力商品"}（売上構成比${topProduct.share || 0}%）` },
-    { title: "■ 改善提案③ SKU統合", priority: "優先度 ★★☆",
-      thesis: "複数SKUに分散したレビュー・アクセスを1SKUに集約し検索順位を向上",
-      target: "レビュー・アクセス集約",
-      issues: ["主力商品が複数SKUに分散", "SKU分散で検索順位に不利"],
-      actions: ["バリエーション機能で1SKUに統合", "統合後の検索順位モニタリング"],
-      impact: "SKU統合でレビュー数集約→検索順位向上→自然検索アクセスUPの好循環",
-      comment: "SKU統合は楽天SEOの基本施策" },
+    { title: `${sectionNum}. 具体的な改善内容 - RPP KW最適化`,
+      thesis: `広告ROAS ${pctFmt(rpp.roas_720h)}を1,100%+に改善\nKW単位の精緻な入札最適化で広告費あたり売上を最大化`,
+      table: {
+        header: ["商品名", "広告費", "クリック", "CPC", "売上(720h)", "ROAS", "判定"],
+        rows: rppTableRows,
+      },
+      impact: `ROAS 1,100%+達成で広告効率が大幅向上。即日着手可能` },
+    { title: `${sectionNum}. 具体的な改善内容 - ${topProduct.name || "主力商品"}LP改善`,
+      thesis: `売上構成比${topProduct.share || 0}%の主力商品CVRを+1.5pt改善\nファーストビュー刷新と競合比較表で購入率を最大化`,
+      table: {
+        header: ["商品名", "売上", "受注", "アクセス", "CVR", "構成比"],
+        rows: prodTableRows,
+      },
+      impact: `CVR +1.5pt改善で月間売上 大幅UP。構成比${topProduct.share || 0}%のため波及効果大` },
+    { title: `${sectionNum}. 具体的な改善内容 - SKU統合`,
+      thesis: "複数SKUに分散したレビュー・アクセスを1SKUに集約\nバリエーション統合で検索順位を向上させ自然流入を最大化",
+      issues: ["主力商品が複数SKUに分散", "SKU分散でレビュー・検索順位に不利", "同一商品が別SKUでカニバリ発生"],
+      actions: ["バリエーション機能で1SKUに統合", "統合後の検索順位モニタリング", "レビュー集約で評価数を最大化"],
+      impact: "SKU統合→レビュー集約→検索順位向上→自然検索UPの好循環" },
   ];
   const details = ai.strategyDetails || defaultDetails;
 
+  const overviewThesis = ai.overviewThesis || `ボトルネック施策を集中的に実行し\n次月のイベント期間で売上最大化を目指す`;
+
   // Progressive Disclosure: Overview → (Highlight → Detail) × N
-  S.proposalOverview(r, { strategies });
+  S.proposalOverview(r, { strategies, thesis: overviewThesis });
   details.forEach((sd, i) => {
     S.proposalHighlight(r, { strategies, activeIndex: i });
     S.proposalDetailWac(r, sd);

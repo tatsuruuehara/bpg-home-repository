@@ -1,0 +1,14 @@
+{
+  "name": "report-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "スプレッドシート → Google Slides 月次レポート自動生成（楽天EC向け）",
+  "main": "run-pipeline.js",
+  "scripts": {
+    "generate": "node run-pipeline.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "google-auth-library": "^10.6.2"
+  }
+}
