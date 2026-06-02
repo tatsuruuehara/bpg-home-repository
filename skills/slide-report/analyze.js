@@ -16,6 +16,86 @@ function loadAgentPrompt(agentName) {
   return "";
 }
 
+function loadAgentFull(agentName) {
+  const agentDir = path.join(__dirname, "agents", agentName);
+  if (!fs.existsSync(agentDir)) return "";
+  const parts = [];
+  const prompt = loadAgentPrompt(agentName);
+  if (prompt) parts.push(prompt);
+  for (const sub of ["shared", "agents", "modes"]) {
+    const dir = path.join(agentDir, sub);
+    if (!fs.existsSync(dir)) continue;
+    const files = fs.readdirSync(dir).filter(f => f.endsWith(".md") || f.endsWith(".txt")).sort();
+    for (const f of files) {
+      const content = fs.readFileSync(path.join(dir, f), "utf-8").trim();
+      if (content) parts.push(`\n## [${sub}/${f}]\n${content}`);
+    }
+  }
+  return parts.join("\n");
+}
+
+const MAX_SYSTEM_TOKENS = 180000;
+function estimateTokens(text) { return Math.ceil(text.length * 2 / 3); }
+
+function loadAgentLight(agentName) {
+  const agentDir = path.join(__dirname, "agents", agentName);
+  if (!fs.existsSync(agentDir)) return "";
+  const parts = [];
+  const prompt = loadAgentPrompt(agentName);
+  if (prompt) parts.push(prompt);
+  const sharedDir = path.join(agentDir, "shared");
+  if (fs.existsSync(sharedDir)) {
+    const files = fs.readdirSync(sharedDir).filter(f => f.endsWith(".md") || f.endsWith(".txt")).sort();
+    for (const f of files) {
+      const content = fs.readFileSync(path.join(sharedDir, f), "utf-8").trim();
+      if (content) parts.push(`\n## [shared/${f}]\n${content}`);
+    }
+  }
+  return parts.join("\n");
+}
+
+const ANALYSIS_META = `
+---
+# 分析メタディレクティブ（最重要）
+
+## 絶対ルール: 一般論禁止・数値根拠必須
+- 「RPPを最適化しましょう」のような一般論は禁止。必ず「商品X（ROAS ○○%）のKW"○○"をCPC ○円→○円に調整」レベルで書く
+- 全ての施策に「現状値→目標値（+金額 or +%）」を明記
+- データに存在しない数値の捏造は絶対禁止。推定値は「推定」と明記
+
+## クライアント規模コンテキスト
+- 月商100-500万円レンジの楽天店舗が対象
+- この規模の特徴: 広告予算15-100万円/月、商品数5-30品、スタッフ1-3名
+- 実行可能性を重視: 大企業向けの大規模施策ではなく、少人数で実行できる施策を提案
+- 優先順位が命: 全部やれない前提で、最もインパクトの大きい3施策に絞り込む
+
+## 施策提案の品質基準
+- 対象商品名を必ず指定（「上位商品」ではなく具体的な商品名をデータから引用）
+- KW提案は実データのROAS/CPCを根拠に
+- 期待効果は算出根拠を示す（例: アクセス+20% × CVR維持3.2% = 注文+○件 = 売上+○円）
+- 実施期間は「来月」ではなく「第1-2週: ○○、第3-4週: ○○」の粒度
+`;
+
+function buildSystemPrompt(agents, brandContext) {
+  const sections = [ANALYSIS_META];
+  let totalTokens = estimateTokens(ANALYSIS_META);
+  for (const { label, content } of agents) {
+    if (!content) continue;
+    const tokens = estimateTokens(content);
+    if (totalTokens + tokens > MAX_SYSTEM_TOKENS) {
+      console.warn(`  ⚠️ トークン上限接近: ${label} スキップ (${tokens}tokens, 合計${totalTokens})`);
+      continue;
+    }
+    sections.push(`\n---\n# ${label}\n${content}`);
+    totalTokens += tokens;
+  }
+  if (brandContext) {
+    sections.push(`\n---\n# 店舗コンテキスト（store-agent）\n${JSON.stringify(brandContext)}`);
+  }
+  console.log(`  System prompt: ${sections.length}セクション, ~${totalTokens.toLocaleString()}tokens`);
+  return sections.join("\n");
+}
+
 async function analyzeData({ data, config, targetMonth, brandContext }) {
   const client = new Anthropic();
   const { monthlyData, daily, products, rpp, productBidding, kwHighROAS, kwLowROAS, mail, line } = data;
@@ -52,18 +132,12 @@ async function analyzeData({ data, config, targetMonth, brandContext }) {
     mail, line,
   };
 
-  const analysisTeamPrompt = loadAgentPrompt("rakuten-analysis-team");
-  const productResearchPrompt = loadAgentPrompt("rakuten-product-research-team");
-  const competitorResearchPrompt = loadAgentPrompt("competitor-research-team");
-  const strategyTeamPrompt = loadAgentPrompt("rakuten-strategy-team");
-
-  const systemPrompt = [
-    analysisTeamPrompt,
-    productResearchPrompt ? `\n---\n# 商品リサーチ観点（rakuten-product-research-team）\n${productResearchPrompt}` : "",
-    competitorResearchPrompt ? `\n---\n# 競合分析観点（competitor-research-team）\n${competitorResearchPrompt}` : "",
-    strategyTeamPrompt ? `\n---\n# 戦略提案観点（rakuten-strategy-team）\n${strategyTeamPrompt}` : "",
-    brandContext ? `\n---\n# 店舗コンテキスト（store-agent）\n${JSON.stringify(brandContext)}` : "",
-  ].filter(Boolean).join("\n");
+  const systemPrompt = buildSystemPrompt([
+    { label: "分析チーム（rakuten-analysis-team）", content: loadAgentFull("rakuten-analysis-team") },
+    { label: "戦略提案（rakuten-strategy-team）", content: loadAgentFull("rakuten-strategy-team") },
+    { label: "競合分析（competitor-research-team）", content: loadAgentFull("competitor-research-team") },
+    { label: "商品リサーチ概要（rakuten-product-research-team）", content: loadAgentLight("rakuten-product-research-team") },
+  ], brandContext);
 
   const prompt = `以下のデータを分析し、月次レポート用の分析コメントと施策提案をJSON形式で出力してください。
 
@@ -120,9 +194,16 @@ ${JSON.stringify(compact)}
 - scheduleTasks 5-6個
 - progressItems 5個（次回アクション2-3、予定1-2、進行中1）
 - 楽天市場固有の施策を優先（RPP最適化、楽天SEO、SKU統合、イベント対応、CRM）
-- 数値は必ずデータから引用
+- 数値は必ずデータから引用。捏造禁止
 - テキストにMarkdown記法（**太字**、##見出し、- リスト等）は一切使わない。プレーンテキストのみ
-- JSONのみ出力`;
+- JSONのみ出力
+
+品質必須条件（一般論NG）:
+- strategies/strategyDetailsの各施策は必ず「対象商品名」「具体的なKW or 指標」「現状値→目標値」を含むこと
+- 「RPPを最適化」「CVRを改善」のような抽象施策は不可。「商品○○のKW"△△"のCPC ○円引上げでROAS ○%→○%」レベルで書く
+- expected_effectは計算根拠を含む（例: アクセス+○%×CVR○%=注文+○件=売上+○円）
+- actionsは「○○する」ではなく「○○を△△に変更する（現状: □□）」の形式
+- kpisのvalueは現状の実数値をデータから引用し、目標値は算出根拠付き`;
 
   const response = await client.messages.create({
     model: process.env.CLAUDE_MODEL || "claude-sonnet-4-6",
