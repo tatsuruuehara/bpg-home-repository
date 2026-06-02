@@ -47,18 +47,23 @@ def _call_claude(prompt):
     full_prompt = f"{system}\n\n---\n\n{prompt}"
 
     result = subprocess.run(
-        [CLAUDE_CMD, "-p", "-", "--output-format", "text", "--max-turns", "1"],
-        input=full_prompt,
+        [CLAUDE_CMD, "-p", full_prompt, "--output-format", "text", "--max-turns", "1"],
         capture_output=True,
         text=True,
         timeout=120,
     )
 
     if result.returncode != 0:
-        logger.error(f"Claude CLI error: {result.stderr}")
-        raise RuntimeError(f"Claude CLI failed: {result.stderr[:200]}")
+        err = result.stderr.strip() or result.stdout.strip() or "unknown error"
+        logger.error(f"Claude CLI error (code {result.returncode}): {err[:300]}")
+        if "rate" in err.lower() or "limit" in err.lower():
+            return "現在アクセスが集中しています。少し時間を置いてから再度お試しください。"
+        raise RuntimeError(f"Claude CLI failed: {err[:200]}")
 
-    return result.stdout.strip()
+    output = result.stdout.strip()
+    if not output:
+        return "回答を生成できませんでした。質問を変えて再度お試しください。"
+    return output
 
 
 def generate_response(question, user_name=None, channel_context=None):
