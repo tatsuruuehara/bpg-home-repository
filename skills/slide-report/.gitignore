@@ -1,5 +1,6 @@
 report-data.json
 analysis-result.json
 d-cache-*.json
-build-d-cache.py
-test-run.js
+/build-d-cache.py
+/test-run.js
+node_modules/

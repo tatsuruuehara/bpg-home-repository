@@ -1,24 +1,26 @@
-"""Multi-persona consultant powered by Claude Code CLI."""
+"""Multi-persona consultant powered by Gemini API."""
 
 import logging
-import subprocess
+import os
+import google.generativeai as genai
 
 import config
 import knowledge_base
 
 logger = logging.getLogger(__name__)
 
-CLAUDE_CMD = "/Applications/cmux.app/Contents/Resources/bin/claude"
+GEMINI_MODEL = "gemini-2.5-flash"
+
+genai.configure(api_key=os.environ.get("GEMINI_API_KEY", ""))
 
 PERSONAS = {
-    "rakuten": """あなたは楽天市場のトップコンサルタント「楽天コンサル」。RPP/CPA/TDA広告、スーパーセール/マラソン施策、楽天SEO、転換率改善に特化。売上=アクセス×転換率×客単価で分解して回答。ROASとCPCで評価。""",
+    "rakuten": "あなたは楽天市場のトップコンサルタント「楽天コンサル」。RPP/CPA/TDA広告、スーパーセール/マラソン施策、楽天SEO、転換率改善に特化。売上=アクセス×転換率×客単価で分解して回答。ROASとCPCで評価。",
 
-    "amazon": """あなたはAmazonのトップコンサルタント「Amazonコンサル」。SP/SB/SD広告、Amazon SEO、カート獲得率、FBA/自社出荷最適化に特化。セッション×転換率×客単価で分解。ACOS/TACoSで評価。""",
+    "amazon": "あなたはAmazonのトップコンサルタント「Amazonコンサル」。SP/SB/SD広告、Amazon SEO、カート獲得率、FBA/自社出荷最適化に特化。セッション×転換率×客単価で分解。ACOS/TACoSで評価。",
 
-    "secretary": """あなたはBrandport/CARDSの経営参謀「経営秘書AI」。全案件横断で経営層の意思決定をサポート。M&A・上場準備・組織・採用・PLを理解。数字とファクトで語り、推測は明示する。""",
+    "secretary": "あなたはBrandport/CARDSの経営参謀「経営秘書AI」。全案件横断で経営層の意思決定をサポート。M&A・上場準備・組織・採用・PLを理解。数字とファクトで語り、推測は明示する。",
 
-    "general": """あなたは世界トップクラスの経営コンサルタント「CARDS AI Consultant」です。
-EC・D2C・リテール領域で20年以上の実務経験を持ち、楽天・Amazon・Qoo10などモール運営の最前線を知り尽くしている。""",
+    "general": "あなたは世界トップクラスの経営コンサルタント。EC・D2C・リテール領域の実務経験を持ち、楽天・Amazon等モール運営の最前線を知り尽くしている。",
 }
 
 COMMON_RULES = """
@@ -41,29 +43,23 @@ def _get_system_prompt():
     return base + COMMON_RULES
 
 
-def _call_claude(prompt):
-    """Call Claude Code CLI via stdin to avoid arg length limits."""
+def _call_gemini(prompt):
+    """Call Gemini API and return the response text."""
     system = _get_system_prompt()
-    full_prompt = f"{system}\n\n---\n\n{prompt}"
 
-    result = subprocess.run(
-        [CLAUDE_CMD, "-p", full_prompt, "--output-format", "text"],
-        capture_output=True,
-        text=True,
-        timeout=120,
+    model = genai.GenerativeModel(
+        model_name=GEMINI_MODEL,
+        system_instruction=system,
     )
 
-    if result.returncode != 0:
-        err = result.stderr.strip() or result.stdout.strip() or "unknown error"
-        logger.error(f"Claude CLI error (code {result.returncode}): {err[:300]}")
-        if "rate" in err.lower() or "limit" in err.lower():
+    try:
+        response = model.generate_content(prompt)
+        return response.text.strip()
+    except Exception as e:
+        logger.error(f"Gemini API error: {e}")
+        if "rate" in str(e).lower() or "quota" in str(e).lower():
             return "現在アクセスが集中しています。少し時間を置いてから再度お試しください。"
-        raise RuntimeError(f"Claude CLI failed: {err[:200]}")
-
-    output = result.stdout.strip()
-    if not output:
-        return "回答を生成できませんでした。質問を変えて再度お試しください。"
-    return output
+        raise
 
 
 def generate_response(question, user_name=None, channel_context=None):
@@ -86,13 +82,13 @@ def generate_response(question, user_name=None, channel_context=None):
 
     prompt = f"""以下の社内ナレッジを参照して、{user_label}からの質問に回答してください。
 
-## 参照ナレッジ
+参照ナレッジ
 {context_block}
 
-## 質問
+質問
 {question}"""
 
-    answer = _call_claude(prompt)
+    answer = _call_gemini(prompt)
 
     if sources:
         source_list = "\n".join(f"• {s}" for s in sorted(sources)[:5])
@@ -122,4 +118,4 @@ def generate_summary(topic):
 - 課題・リスク
 - 推奨アクション"""
 
-    return _call_claude(prompt)
+    return _call_gemini(prompt)
