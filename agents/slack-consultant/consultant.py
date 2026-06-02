@@ -47,7 +47,7 @@ def _call_claude(prompt):
     full_prompt = f"{system}\n\n---\n\n{prompt}"
 
     result = subprocess.run(
-        [CLAUDE_CMD, "-p", full_prompt, "--output-format", "text", "--max-turns", "1"],
+        [CLAUDE_CMD, "-p", full_prompt, "--output-format", "text"],
         capture_output=True,
         text=True,
         timeout=120,
