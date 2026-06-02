@@ -291,11 +291,13 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
     const lId = r.uid("kcl");
     r.textBox(s1, lId, cx + 0.15, CA.top + 0.08, cardW - 0.3, 0.3);
     r.setText(lId, kpi.label);
-    r.styleText(lId, { fontSize: 10, color: T.label, bold: true });
+    r.styleText(lId, { fontSize: 11, color: T.label, bold: true });
+    r.alignText(lId, "CENTER");
     const vId = r.uid("kcv");
     r.textBox(s1, vId, cx + 0.15, CA.top + 0.4, cardW - 0.3, 0.6);
     r.setText(vId, kpi.value);
     r.styleText(vId, { fontSize: 24, color: T.brand, bold: true });
+    r.alignText(vId, "CENTER");
   });
 
   // Bottom: 引き上げ推奨テーブル
@@ -310,7 +312,8 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
     const subId = r.uid("kst");
     r.textBox(s1, subId, CA.left, tableY - 0.03, CA.w, 0.3);
     r.setText(subId, `CPC引き上げ推奨（ROAS 800%超）— ${upKws.length}件中上位${raiseRows.length}件`);
-    r.styleText(subId, { fontSize: 10, color: T.success, bold: true });
+    r.styleText(subId, { fontSize: 12, color: T.success, bold: true });
+    r.alignText(subId, "CENTER");
     r.addTextTable(s1, CA.left, tableY + 0.28, CA.w, tableHeader.length, tableHeader, raiseRows, {
       rh: 0.36, headerFontSize: 9, dataFontSize: 8, colWidths: tableColW,
     });
@@ -336,7 +339,8 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
     const exLabelId = r.uid("exl");
     r.textBox(s2, exLabelId, CA.left, curY, CA.w, 0.3);
     r.setText(exLabelId, `即時除外推奨（ROAS=0%, 広告費${yen(excludeKws.reduce((s, k) => s + k.spend, 0))}が損失）`);
-    r.styleText(exLabelId, { fontSize: 10, color: T.negative, bold: true });
+    r.styleText(exLabelId, { fontSize: 12, color: T.negative, bold: true });
+    r.alignText(exLabelId, "CENTER");
     curY += 0.32;
 
     const exHeader = ["商品", "KW", "CPC", "広告費（損失）", "クリック", "アクション"];
@@ -352,7 +356,8 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
     const lwLabelId = r.uid("lwl");
     r.textBox(s2, lwLabelId, CA.left, curY, CA.w, 0.3);
     r.setText(lwLabelId, `CPC引き下げ推奨（ROAS 200-400%）— ${lowerKws.length}件`);
-    r.styleText(lwLabelId, { fontSize: 10, color: "E67C00", bold: true });
+    r.styleText(lwLabelId, { fontSize: 12, color: "E67C00", bold: true });
+    r.alignText(lwLabelId, "CENTER");
     curY += 0.32;
 
     const lwHeader = ["商品", "KW", "現CPC", "推奨CPC", "ROAS", "アクション"];
@@ -422,7 +427,7 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
   const stId = r.uid("lps");
   r.textBox(sid, stId, CA.left + 0.2, CA.top + 0.65, cardW - 0.4, 1.4);
   r.setText(stId, statsText);
-  r.styleText(stId, { fontSize: 10, color: T.textBlack });
+  r.styleText(stId, { fontSize: 12, color: T.textBlack });
 
   const cvrDiff = topCvr - cur.cvr;
   const verdictId = r.uid("lpv");
@@ -431,7 +436,8 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
     ? `CVRは全体平均を${cvrDiff.toFixed(1)}pt上回る。維持しつつ客単価改善を検討`
     : `CVRが全体平均を${Math.abs(cvrDiff).toFixed(1)}pt下回る。LP改善で+1.5ptの伸びしろ`;
   r.setText(verdictId, verdict);
-  r.styleText(verdictId, { fontSize: 10, color: cvrDiff >= 0 ? T.success : T.negative, bold: true });
+  r.styleText(verdictId, { fontSize: 12, color: cvrDiff >= 0 ? T.success : T.negative, bold: true });
+  r.alignText(verdictId, "CENTER");
 
   // Right: Improvement points (3 cards)
   const rightX = CA.left + cardW + 0.25;
@@ -465,12 +471,12 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
     const ddId = r.uid("id");
     r.textBox(sid, ddId, rightX + 0.7, iy + 0.35, rightW - 1.0, 0.4);
     r.setText(ddId, imp.desc);
-    r.styleText(ddId, { fontSize: 8, color: T.label });
+    r.styleText(ddId, { fontSize: 10, color: T.label });
 
     const efId = r.uid("ef");
     r.textBox(sid, efId, rightX + rightW - 1.4, iy + 0.08, 1.2, 0.25);
     r.setText(efId, imp.effect);
-    r.styleText(efId, { fontSize: 9, color: T.success, bold: true });
+    r.styleText(efId, { fontSize: 11, color: T.success, bold: true });
     r.alignText(efId, "END");
   });
 
@@ -511,7 +517,7 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
   const bfTxt = r.uid("bft");
   r.textBox(sid, bfTxt, CA.left + 0.15, vizY + 0.42, halfW - 0.3, vizH - 0.5);
   r.setText(bfTxt, beforeItems.join("\n"));
-  r.styleText(bfTxt, { fontSize: 9, color: T.textBlack });
+  r.styleText(bfTxt, { fontSize: 11, color: T.textBlack });
 
   // Arrow
   const arrId = r.uid("arr");
@@ -541,7 +547,7 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
   const afTxt = r.uid("aft");
   r.textBox(sid, afTxt, afX + 0.15, vizY + 0.42, halfW - 0.3, vizH - 0.5);
   r.setText(afTxt, afterItems.join("\n"));
-  r.styleText(afTxt, { fontSize: 9, color: T.textBlack });
+  r.styleText(afTxt, { fontSize: 11, color: T.textBlack });
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -560,7 +566,8 @@ function buildSkuVisual(r, { skuGroups, products }) {
   const statsId = r.uid("sks");
   r.textBox(sid, statsId, CA.left, CA.top, CA.w, 0.35);
   r.setText(statsId, `${skuGroups.length}グループ / ${totalVariants}SKU → 統合後 ${skuGroups.length}SKU（${totalVariants - skuGroups.length}SKU削減）`);
-  r.styleText(statsId, { fontSize: 11, color: T.brand, bold: true });
+  r.styleText(statsId, { fontSize: 13, color: T.brand, bold: true });
+  r.alignText(statsId, "CENTER");
 
   const groups = skuGroups.slice(0, 4);
   const rowH = Math.min(1.25, (CA.h - 0.8) / Math.max(groups.length, 1));
@@ -579,7 +586,7 @@ function buildSkuVisual(r, { skuGroups, products }) {
     const bfTitle = r.uid("skbt");
     r.textBox(sid, bfTitle, CA.left + 0.12, gy + 0.06, beforeW - 0.24, 0.25);
     r.setText(bfTitle, `統合前: ${g.variantCount}SKU`);
-    r.styleText(bfTitle, { fontSize: 9, color: T.negative, bold: true });
+    r.styleText(bfTitle, { fontSize: 11, color: T.negative, bold: true });
 
     const variantLines = g.variants.map(v => {
       const tag = v.isSS ? "[SS]" : v.isMedama ? "[目玉]" : "[通常]";
@@ -589,7 +596,7 @@ function buildSkuVisual(r, { skuGroups, products }) {
     const bfBody = r.uid("skbb");
     r.textBox(sid, bfBody, CA.left + 0.12, gy + 0.32, beforeW - 0.24, rowH - 0.38);
     r.setText(bfBody, variantLines.join("\n"));
-    r.styleText(bfBody, { fontSize: 8, color: T.textBlack });
+    r.styleText(bfBody, { fontSize: 10, color: T.textBlack });
 
     // Arrow
     const arrId = r.uid("ska");
@@ -607,7 +614,7 @@ function buildSkuVisual(r, { skuGroups, products }) {
     const afTitle = r.uid("skat");
     r.textBox(sid, afTitle, afX + 0.12, gy + 0.06, afterW - 0.24, 0.25);
     r.setText(afTitle, "統合後: 1SKU");
-    r.styleText(afTitle, { fontSize: 9, color: T.success, bold: true });
+    r.styleText(afTitle, { fontSize: 11, color: T.success, bold: true });
 
     const baseName = (g.baseName || g.base).slice(0, 25);
     const totalSales = g.variants.reduce((s, v) => s + (v.sales || 0), 0);
@@ -621,7 +628,7 @@ function buildSkuVisual(r, { skuGroups, products }) {
     const afBody = r.uid("skab");
     r.textBox(sid, afBody, afX + 0.12, gy + 0.32, afterW - 0.24, rowH - 0.38);
     r.setText(afBody, afterLines.join("\n"));
-    r.styleText(afBody, { fontSize: 8, color: T.textBlack });
+    r.styleText(afBody, { fontSize: 10, color: T.textBlack });
   });
 
   // Bottom message
@@ -630,7 +637,7 @@ function buildSkuVisual(r, { skuGroups, products }) {
     const msgId = r.uid("skm");
     r.textBox(sid, msgId, CA.left + 0.2, msgY, CA.w - 0.4, 0.45);
     r.setText(msgId, "SKU統合により、分散していたレビュー・アクセスを1商品に集約。楽天SEO評価向上と検索順位改善が期待できます");
-    r.styleText(msgId, { fontSize: 11, color: T.brand, bold: true });
+    r.styleText(msgId, { fontSize: 13, color: T.brand, bold: true });
     r.alignText(msgId, "CENTER");
   }
 }
@@ -659,15 +666,18 @@ function buildLineProposal(r, { line, rmMonth }) {
     const lId = r.uid("lnl");
     r.textBox(sid, lId, cx + 0.15, CA.top + 0.06, cw - 0.3, 0.25);
     r.setText(lId, c.label);
-    r.styleText(lId, { fontSize: 10, color: T.label, bold: true });
+    r.styleText(lId, { fontSize: 11, color: T.label, bold: true });
+    r.alignText(lId, "CENTER");
     const vId = r.uid("lnv");
     r.textBox(sid, vId, cx + 0.15, CA.top + 0.32, cw - 0.3, 0.4);
     r.setText(vId, c.value);
     r.styleText(vId, { fontSize: 22, color: T.brand, bold: true });
+    r.alignText(vId, "CENTER");
     const sId = r.uid("lns");
     r.textBox(sid, sId, cx + 0.15, CA.top + 0.72, cw - 0.3, 0.22);
     r.setText(sId, c.sub);
-    r.styleText(sId, { fontSize: 9, color: T.label });
+    r.styleText(sId, { fontSize: 11, color: T.label });
+    r.alignText(sId, "CENTER");
   });
 
   // 3-step funnel
@@ -688,7 +698,7 @@ function buildLineProposal(r, { line, rmMonth }) {
     const numId = r.uid("stn");
     r.textBox(sid, numId, sx + 0.1, funnelY + 0.08, stepW - 0.2, 0.25);
     r.setText(numId, s.num);
-    r.styleText(numId, { fontSize: 9, color: T.brand, bold: true });
+    r.styleText(numId, { fontSize: 11, color: T.brand, bold: true });
 
     const ttId = r.uid("stt");
     r.textBox(sid, ttId, sx + 0.1, funnelY + 0.35, stepW - 0.2, 0.3);
@@ -698,12 +708,13 @@ function buildLineProposal(r, { line, rmMonth }) {
     const ddId = r.uid("std");
     r.textBox(sid, ddId, sx + 0.1, funnelY + 0.7, stepW - 0.2, 1.0);
     r.setText(ddId, s.desc);
-    r.styleText(ddId, { fontSize: 8, color: T.textBlack });
+    r.styleText(ddId, { fontSize: 10, color: T.textBlack });
 
     const tmId = r.uid("stm");
     r.textBox(sid, tmId, sx + 0.1, funnelY + stepH - 0.35, stepW - 0.2, 0.25);
     r.setText(tmId, s.timing);
-    r.styleText(tmId, { fontSize: 9, color: T.success, bold: true });
+    r.styleText(tmId, { fontSize: 11, color: T.success, bold: true });
+    r.alignText(tmId, "CENTER");
   });
 
   // Bottom: KPI targets
@@ -752,11 +763,13 @@ function buildRppCleanup(r, { kwOptimization, rpp }) {
     const lId = r.uid("rcl");
     r.textBox(sid, lId, cx + 0.1, CA.top + 0.06, ccw - 0.2, 0.22);
     r.setText(lId, c.label);
-    r.styleText(lId, { fontSize: 9, color: T.label, bold: true });
+    r.styleText(lId, { fontSize: 11, color: T.label, bold: true });
+    r.alignText(lId, "CENTER");
     const vId = r.uid("rcv");
     r.textBox(sid, vId, cx + 0.1, CA.top + 0.3, ccw - 0.2, 0.45);
     r.setText(vId, c.value);
     r.styleText(vId, { fontSize: 20, color: T.brand, bold: true });
+    r.alignText(vId, "CENTER");
   });
 
   // Table: Top waste KWs
@@ -772,7 +785,8 @@ function buildRppCleanup(r, { kwOptimization, rpp }) {
     const lblId = r.uid("rcth");
     r.textBox(sid, lblId, CA.left, tableY - 0.03, CA.w, 0.25);
     r.setText(lblId, `ROAS=0% KW一覧 — 即時除外で月間${yen(totalWaste)}の広告費削減`);
-    r.styleText(lblId, { fontSize: 10, color: T.negative, bold: true });
+    r.styleText(lblId, { fontSize: 12, color: T.negative, bold: true });
+    r.alignText(lblId, "CENTER");
     r.addTextTable(sid, CA.left, tableY + 0.25, CA.w, header.length, header, rows, {
       rh: 0.34, headerFontSize: 9, dataFontSize: 8, colWidths: colW,
     });
@@ -792,7 +806,8 @@ function buildRppCleanup(r, { kwOptimization, rpp }) {
   const actTitle = r.uid("rat");
   r.textBox(sid, actTitle, CA.left + 0.15, actY + 0.06, CA.w - 0.3, 0.22);
   r.setText(actTitle, "アクションプラン");
-  r.styleText(actTitle, { fontSize: 10, color: T.brand, bold: true });
+  r.styleText(actTitle, { fontSize: 12, color: T.brand, bold: true });
+  r.alignText(actTitle, "CENTER");
   const actItems = [
     `1. ROAS=0% KW（${excludeKws.length}件）を即時除外設定`,
     `2. 削減分${yen(totalWaste)}を高ROAS KWのCPC引き上げに再配分`,
@@ -801,7 +816,7 @@ function buildRppCleanup(r, { kwOptimization, rpp }) {
   const actTxt = r.uid("ract");
   r.textBox(sid, actTxt, CA.left + 0.15, actY + 0.3, CA.w - 0.3, 0.5);
   r.setText(actTxt, actItems.join("\n"));
-  r.styleText(actTxt, { fontSize: 9, color: T.textBlack });
+  r.styleText(actTxt, { fontSize: 11, color: T.textBlack });
 }
 
 module.exports = { generateReport };
