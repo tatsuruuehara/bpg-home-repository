@@ -227,20 +227,11 @@ async function generateReport(opts = {}) {
   // --- 提案③: SKU統合ビジュアル ---
   buildSkuVisual(r, { skuGroups, products });
 
-  // --- 提案④⑤: 残りの改善提案 ---
-  const remainingDetails = [
-    { title: "■ 改善提案④ LINE友だち数拡大", priority: "優先度 ★★☆", target: "CRMリーチ拡大",
-      issues: ["LINE友だち数が少なくCRM売上が限定的", "新規→リピート転換導線が未整備"],
-      actions: ["購入後サンクスページにLINE登録導線を設置", "同梱物にQRコード付きLINEクーポンを追加", "LINE限定セール告知でリピート促進"],
-      kpis: [{ label: "友だち数（現状）", value: `${numFmt(line.friendCount)}人` }, { label: "友だち数（目標）", value: "+30%増" }, { label: "実施期間", value: "1ヶ月" }],
-      comment: "CRM母数拡大でリピート売上の底上げを狙う" },
-    { title: "■ 改善提案⑤ 低効率RPP停止", priority: "優先度 ★☆☆", target: "コスト最適化",
-      issues: ["ROAS=0%のKWで広告費が消化されている", "停止判断基準が不明確"],
-      actions: ["ROAS 200%未満かつ30クリック超のKWをリスト化", "ROAS=0%のKWを即時除外", "月次で停止判断レビュー実施"],
-      kpis: [{ label: "削減対象", value: "低ROAS KW合計" }, { label: "ROAS閾値", value: "200%未満" }, { label: "実施", value: "即日" }],
-      comment: "無駄な広告費を削減し、高効率KWへの再配分を行う" },
-  ];
-  (ai.strategyDetails || remainingDetails).forEach(sd => S.strategyDetail(r, sd));
+  // --- 提案④: LINE友だち数拡大 ---
+  buildLineProposal(r, { line, rmMonth });
+
+  // --- 提案⑤: 低効率RPP停止 ---
+  buildRppCleanup(r, { kwOptimization, rpp });
 
   // --- スケジュール ---
   const nextMonth = parseInt(rmMonth) + 1 > 12 ? 1 : parseInt(rmMonth) + 1;
@@ -283,8 +274,8 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
   r.contentSlide(s1, "■ 提案① RPP KW最適化ダッシュボード");
 
   // Top: 3 KPI cards
-  const upKws = (kwOptimization || []).filter(k => k.action === "raise");
-  const downKws = (kwOptimization || []).filter(k => k.action === "lower" || k.action === "exclude");
+  const upKws = (kwOptimization || []).filter(k => k.action.includes("上げ"));
+  const downKws = (kwOptimization || []).filter(k => k.action.includes("下げ") || k.action.includes("除外"));
   const savingEst = downKws.reduce((s, k) => s + k.spend, 0);
   const kpis = [
     { label: "引き上げ推奨KW", value: `${upKws.length}件`, color: "E8F5E9" },
@@ -336,8 +327,8 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
   const s2 = r.newSlide("kwdash2");
   r.contentSlide(s2, "■ 提案① RPP KW最適化 — 引き下げ・除外候補");
 
-  const excludeKws = (kwOptimization || []).filter(k => k.action === "exclude");
-  const lowerKws = (kwOptimization || []).filter(k => k.action === "lower");
+  const excludeKws = (kwOptimization || []).filter(k => k.action.includes("除外"));
+  const lowerKws = (kwOptimization || []).filter(k => k.action.includes("下げ"));
 
   let curY = CA.top;
 
@@ -498,10 +489,11 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
   // Bottom half: Before/After visualization
   const vizY = barY + 0.9;
   const halfW = (CA.w - 0.4) / 2;
+  const vizH = Math.min(2.6, CA.bottom - vizY - 0.1);
 
   // Before
   const bfBg = r.uid("bfbg");
-  r.roundRect(sid, bfBg, CA.left, vizY, halfW, 2.6);
+  r.roundRect(sid, bfBg, CA.left, vizY, halfW, vizH);
   r.fillShape(bfBg, "FFF3E0");
 
   const bfLabel = r.uid("bfl");
@@ -517,13 +509,13 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
     "- レビュー・ランキング実績が目立たない位置",
   ];
   const bfTxt = r.uid("bft");
-  r.textBox(sid, bfTxt, CA.left + 0.15, vizY + 0.42, halfW - 0.3, 2.1);
+  r.textBox(sid, bfTxt, CA.left + 0.15, vizY + 0.42, halfW - 0.3, vizH - 0.5);
   r.setText(bfTxt, beforeItems.join("\n"));
   r.styleText(bfTxt, { fontSize: 9, color: T.textBlack });
 
   // Arrow
   const arrId = r.uid("arr");
-  r.textBox(sid, arrId, CA.left + halfW, vizY + 0.9, 0.4, 0.8);
+  r.textBox(sid, arrId, CA.left + halfW, vizY + vizH * 0.3, 0.4, 0.8);
   r.setText(arrId, "→");
   r.styleText(arrId, { fontSize: 24, color: T.brand, bold: true });
   r.alignText(arrId, "CENTER");
@@ -531,7 +523,7 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
   // After
   const afX = CA.left + halfW + 0.4;
   const afBg = r.uid("afbg");
-  r.roundRect(sid, afBg, afX, vizY, halfW, 2.6);
+  r.roundRect(sid, afBg, afX, vizY, halfW, vizH);
   r.fillShape(afBg, "E8F5E9");
 
   const afLabel = r.uid("afl");
@@ -547,7 +539,7 @@ function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
     "- レビュー★4.5・件数をファーストビュー内に表示",
   ];
   const afTxt = r.uid("aft");
-  r.textBox(sid, afTxt, afX + 0.15, vizY + 0.42, halfW - 0.3, 2.1);
+  r.textBox(sid, afTxt, afX + 0.15, vizY + 0.42, halfW - 0.3, vizH - 0.5);
   r.setText(afTxt, afterItems.join("\n"));
   r.styleText(afTxt, { fontSize: 9, color: T.textBlack });
 }
@@ -641,6 +633,175 @@ function buildSkuVisual(r, { skuGroups, products }) {
     r.styleText(msgId, { fontSize: 11, color: T.brand, bold: true });
     r.alignText(msgId, "CENTER");
   }
+}
+
+// ══════════════════════════════════════════════════════════════
+// 提案④: LINE友だち数拡大
+// ══════════════════════════════════════════════════════════════
+function buildLineProposal(r, { line, rmMonth }) {
+  const CA = { top: 0.75, bottom: 7.05, left: 0.3, w: 12.733, h: 6.3 };
+
+  r.pn++;
+  const sid = r.newSlide("lineprop");
+  r.contentSlide(sid, "■ 提案④ LINE友だち数拡大 — CRMリーチ強化");
+
+  // Current status cards (2 cards)
+  const cw = (CA.w - 0.2) / 2;
+  const cards = [
+    { label: "現在の友だち数", value: `${numFmt(line.friendCount)}人`, sub: line.friendCount < 500 ? "母数不足 — 拡大が最優先" : "一定規模到達", color: line.friendCount < 500 ? "FFF3E0" : "E8F5E9" },
+    { label: `${rmMonth}月 LINE経由売上`, value: yen(line.totalSales), sub: `開封率 ${line.avgOpenRate}%`, color: "F5F6FA" },
+  ];
+  cards.forEach((c, i) => {
+    const cx = CA.left + i * (cw + 0.2);
+    const bgId = r.uid("lnc");
+    r.roundRect(sid, bgId, cx, CA.top, cw, 1.0);
+    r.fillShape(bgId, c.color);
+    const lId = r.uid("lnl");
+    r.textBox(sid, lId, cx + 0.15, CA.top + 0.06, cw - 0.3, 0.25);
+    r.setText(lId, c.label);
+    r.styleText(lId, { fontSize: 10, color: T.label, bold: true });
+    const vId = r.uid("lnv");
+    r.textBox(sid, vId, cx + 0.15, CA.top + 0.32, cw - 0.3, 0.4);
+    r.setText(vId, c.value);
+    r.styleText(vId, { fontSize: 22, color: T.brand, bold: true });
+    const sId = r.uid("lns");
+    r.textBox(sid, sId, cx + 0.15, CA.top + 0.72, cw - 0.3, 0.22);
+    r.setText(sId, c.sub);
+    r.styleText(sId, { fontSize: 9, color: T.label });
+  });
+
+  // 3-step funnel
+  const funnelY = CA.top + 1.25;
+  const steps = [
+    { num: "STEP 1", title: "購入完了ページ", desc: "サンクスページにLINE友だち登録バナーを設置。\n購入直後の高エンゲージメントを活用", timing: "即日実施可", color: "E3F2FD" },
+    { num: "STEP 2", title: "同梱チラシ QRコード", desc: "商品発送時にLINEクーポン付きQRチラシを同梱。\n「次回500円OFF」で友だち追加を促進", timing: "1週間で準備", color: "E8F5E9" },
+    { num: "STEP 3", title: "LINE限定セール告知", desc: "友だち限定の先行セール・クーポン配布で\nリピート購入を促進。開封率60%超の到達力を活用", timing: "月2回配信", color: "FFF3E0" },
+  ];
+  const stepW = (CA.w - 0.3) / 3;
+  const stepH = 2.2;
+  steps.forEach((s, i) => {
+    const sx = CA.left + i * (stepW + 0.15);
+    const sbg = r.uid("stbg");
+    r.roundRect(sid, sbg, sx, funnelY, stepW, stepH);
+    r.fillShape(sbg, s.color);
+
+    const numId = r.uid("stn");
+    r.textBox(sid, numId, sx + 0.1, funnelY + 0.08, stepW - 0.2, 0.25);
+    r.setText(numId, s.num);
+    r.styleText(numId, { fontSize: 9, color: T.brand, bold: true });
+
+    const ttId = r.uid("stt");
+    r.textBox(sid, ttId, sx + 0.1, funnelY + 0.35, stepW - 0.2, 0.3);
+    r.setText(ttId, s.title);
+    r.styleText(ttId, { fontSize: 12, color: T.brand, bold: true });
+
+    const ddId = r.uid("std");
+    r.textBox(sid, ddId, sx + 0.1, funnelY + 0.7, stepW - 0.2, 1.0);
+    r.setText(ddId, s.desc);
+    r.styleText(ddId, { fontSize: 8, color: T.textBlack });
+
+    const tmId = r.uid("stm");
+    r.textBox(sid, tmId, sx + 0.1, funnelY + stepH - 0.35, stepW - 0.2, 0.25);
+    r.setText(tmId, s.timing);
+    r.styleText(tmId, { fontSize: 9, color: T.success, bold: true });
+  });
+
+  // Bottom: KPI targets
+  const kpiY = funnelY + stepH + 0.2;
+  if (kpiY < CA.bottom - 0.8) {
+    const kpiH = Math.min(0.7, CA.bottom - kpiY - 0.05);
+    const kpiBg = r.uid("lnkb");
+    r.roundRect(sid, kpiBg, CA.left, kpiY, CA.w, kpiH);
+    r.fillShape(kpiBg, T.brand);
+    const targetFriends = Math.max(Math.round(line.friendCount * 1.3), line.friendCount + 100);
+    const kpiTxt = r.uid("lnkt");
+    r.textBox(sid, kpiTxt, CA.left + 0.3, kpiY + 0.08, CA.w - 0.6, kpiH - 0.16);
+    r.setText(kpiTxt, `目標: 友だち数 ${numFmt(line.friendCount)}人 → ${numFmt(targetFriends)}人（+30%） / LINE経由売上 +50% / 実施期間: 1ヶ月`);
+    r.styleText(kpiTxt, { fontSize: 12, color: T.textWhite, bold: true });
+    r.alignText(kpiTxt, "CENTER");
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// 提案⑤: 低効率RPP停止
+// ══════════════════════════════════════════════════════════════
+function buildRppCleanup(r, { kwOptimization, rpp }) {
+  const CA = { top: 0.75, bottom: 7.05, left: 0.3, w: 12.733, h: 6.3 };
+
+  r.pn++;
+  const sid = r.newSlide("rppclean");
+  r.contentSlide(sid, "■ 提案⑤ 低効率RPP停止判断 — コスト最適化");
+
+  const excludeKws = (kwOptimization || []).filter(k => k.action.includes("除外"));
+  const totalWaste = excludeKws.reduce((s, k) => s + k.spend, 0);
+  const totalClicks = excludeKws.reduce((s, k) => s + k.clicks, 0);
+
+  // Summary cards
+  const cardData = [
+    { label: "除外候補KW", value: `${excludeKws.length}件`, color: "FFEBEE" },
+    { label: "無駄な広告費", value: yen(totalWaste), color: "FFEBEE" },
+    { label: "無駄クリック", value: `${numFmt(totalClicks)}回`, color: "FFF3E0" },
+    { label: "現在ROAS", value: pctFmt(rpp.roas_720h), color: "F5F6FA" },
+  ];
+  const ccw = (CA.w - 0.45) / 4;
+  cardData.forEach((c, i) => {
+    const cx = CA.left + i * (ccw + 0.15);
+    const bgId = r.uid("rc");
+    r.roundRect(sid, bgId, cx, CA.top, ccw, 0.85);
+    r.fillShape(bgId, c.color);
+    const lId = r.uid("rcl");
+    r.textBox(sid, lId, cx + 0.1, CA.top + 0.06, ccw - 0.2, 0.22);
+    r.setText(lId, c.label);
+    r.styleText(lId, { fontSize: 9, color: T.label, bold: true });
+    const vId = r.uid("rcv");
+    r.textBox(sid, vId, cx + 0.1, CA.top + 0.3, ccw - 0.2, 0.45);
+    r.setText(vId, c.value);
+    r.styleText(vId, { fontSize: 20, color: T.brand, bold: true });
+  });
+
+  // Table: Top waste KWs
+  const tableY = CA.top + 1.1;
+  const header = ["商品", "KW", "CPC", "広告費（損失）", "クリック", "売上", "ROAS"];
+  const colW = [2.5, 2.5, 0.9, 1.5, 1.0, 1.2, 1.0];
+  const maxRows = Math.min(excludeKws.length, Math.floor((CA.bottom - tableY - 1.2) / 0.34) - 1);
+  const rows = excludeKws.slice(0, Math.max(maxRows, 0)).map(k =>
+    [k.product, k.kw, `${k.cpc}円`, yen(k.spend), `${k.clicks}`, yen(k.sales), k.roas > 0 ? pctFmt(k.roas) : "0%"]
+  );
+
+  if (rows.length > 0) {
+    const lblId = r.uid("rcth");
+    r.textBox(sid, lblId, CA.left, tableY - 0.03, CA.w, 0.25);
+    r.setText(lblId, `ROAS=0% KW一覧 — 即時除外で月間${yen(totalWaste)}の広告費削減`);
+    r.styleText(lblId, { fontSize: 10, color: T.negative, bold: true });
+    r.addTextTable(sid, CA.left, tableY + 0.25, CA.w, header.length, header, rows, {
+      rh: 0.34, headerFontSize: 9, dataFontSize: 8, colWidths: colW,
+    });
+  } else {
+    const noId = r.uid("rcno");
+    r.textBox(sid, noId, CA.left, tableY + 0.5, CA.w, 0.5);
+    r.setText(noId, "現時点で除外候補のKWはありません（全KWが収益貢献中）");
+    r.styleText(noId, { fontSize: 12, color: T.success });
+    r.alignText(noId, "CENTER");
+  }
+
+  // Bottom: Action items
+  const actY = CA.bottom - 1.0;
+  const actBg = r.uid("rab");
+  r.roundRect(sid, actBg, CA.left, actY, CA.w, 0.85);
+  r.fillShape(actBg, "F5F6FA");
+  const actTitle = r.uid("rat");
+  r.textBox(sid, actTitle, CA.left + 0.15, actY + 0.06, CA.w - 0.3, 0.22);
+  r.setText(actTitle, "アクションプラン");
+  r.styleText(actTitle, { fontSize: 10, color: T.brand, bold: true });
+  const actItems = [
+    `1. ROAS=0% KW（${excludeKws.length}件）を即時除外設定`,
+    `2. 削減分${yen(totalWaste)}を高ROAS KWのCPC引き上げに再配分`,
+    "3. 月次でKW効率レビューを実施し、ROAS 200%未満を継続監視",
+  ];
+  const actTxt = r.uid("ract");
+  r.textBox(sid, actTxt, CA.left + 0.15, actY + 0.3, CA.w - 0.3, 0.5);
+  r.setText(actTxt, actItems.join("\n"));
+  r.styleText(actTxt, { fontSize: 9, color: T.textBlack });
 }
 
 module.exports = { generateReport };
