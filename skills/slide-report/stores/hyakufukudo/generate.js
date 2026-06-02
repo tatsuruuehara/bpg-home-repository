@@ -278,9 +278,9 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
   const downKws = (kwOptimization || []).filter(k => k.action.includes("下げ") || k.action.includes("除外"));
   const savingEst = downKws.reduce((s, k) => s + k.spend, 0);
   const kpis = [
-    { label: "引き上げ推奨KW", value: `${upKws.length}件`, color: "E8F5E9" },
-    { label: "引き下げ/除外候補", value: `${downKws.length}件`, color: "FFF3E0" },
-    { label: "削減可能広告費（推定）", value: yen(savingEst), color: "FFEBEE" },
+    { label: "引き上げ推奨KW", value: `${upKws.length}件`, color: "197A4B", textColor: T.textWhite },
+    { label: "引き下げ/除外候補", value: `${downKws.length}件`, color: "E67C00", textColor: T.textWhite },
+    { label: "削減可能広告費（推定）", value: yen(savingEst), color: "FE3939", textColor: T.textWhite },
   ];
   const cardW = (CA.w - 0.3) / 3;
   kpis.forEach((kpi, i) => {
@@ -291,12 +291,12 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
     const lId = r.uid("kcl");
     r.textBox(s1, lId, cx + 0.15, CA.top + 0.08, cardW - 0.3, 0.3);
     r.setText(lId, kpi.label);
-    r.styleText(lId, { fontSize: 11, color: T.label, bold: true });
+    r.styleText(lId, { fontSize: 11, color: kpi.textColor || T.label, bold: true });
     r.alignText(lId, "CENTER");
     const vId = r.uid("kcv");
     r.textBox(s1, vId, cx + 0.15, CA.top + 0.4, cardW - 0.3, 0.6);
     r.setText(vId, kpi.value);
-    r.styleText(vId, { fontSize: 24, color: T.brand, bold: true });
+    r.styleText(vId, { fontSize: 28, color: kpi.textColor || T.brand, bold: true });
     r.alignText(vId, "CENTER");
   });
 
@@ -332,68 +332,71 @@ function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMon
 
   const excludeKws = (kwOptimization || []).filter(k => k.action.includes("除外"));
   const lowerKws = (kwOptimization || []).filter(k => k.action.includes("下げ"));
+  const rh2 = 0.36;
+  const exRows = excludeKws.slice(0, 5).map(k => [k.product, k.kw, `${k.cpc}円`, yen(k.spend), `${k.clicks}`, "✕ 除外"]);
+  const maxLw = Math.min(lowerKws.length, 5);
+  const lwRows = lowerKws.slice(0, maxLw).map(k => {
+    const diff = k.recommendedCpc - k.cpc;
+    return [k.product, k.kw, `${k.cpc}円`, `${k.recommendedCpc}円(${diff})`, pctFmt(k.roas), "↓ 引き下げ"];
+  });
 
-  let curY = CA.top;
+  // Calculate total content height for vertical centering
+  let contentH = 0;
+  if (exRows.length > 0) contentH += 0.35 + (exRows.length + 1) * rh2 + 0.25;
+  if (lwRows.length > 0) contentH += 0.35 + (lwRows.length + 1) * rh2 + 0.25;
+  contentH += 0.7; // summary bar
+  const startY = CA.top + Math.max(0, (CA.h - contentH) / 2);
+  let curY = startY;
 
-  if (excludeKws.length > 0) {
+  if (exRows.length > 0) {
     const exLabelId = r.uid("exl");
     r.textBox(s2, exLabelId, CA.left, curY, CA.w, 0.3);
     r.setText(exLabelId, `即時除外推奨（ROAS=0%, 広告費${yen(excludeKws.reduce((s, k) => s + k.spend, 0))}が損失）`);
     r.styleText(exLabelId, { fontSize: 12, color: T.negative, bold: true });
     r.alignText(exLabelId, "CENTER");
-    curY += 0.32;
-
-    const exHeader = ["商品", "KW", "CPC", "広告費（損失）", "クリック", "アクション"];
-    const exColW = [2.8, 3.0, 1.2, 1.8, 1.2, 2.733];
-    const exRows = excludeKws.slice(0, 5).map(k => [k.product, k.kw, `${k.cpc}円`, yen(k.spend), `${k.clicks}`, "✕ 除外"]);
-    r.addTextTable(s2, CA.left, curY, CA.w, exHeader.length, exHeader, exRows, {
-      rh: 0.36, headerFontSize: 9, dataFontSize: 8, colWidths: exColW,
+    curY += 0.35;
+    r.addTextTable(s2, CA.left, curY, CA.w, 6, ["商品", "KW", "CPC", "広告費（損失）", "クリック", "アクション"], exRows, {
+      rh: rh2, headerFontSize: 10, dataFontSize: 9, colWidths: [2.8, 3.0, 1.2, 1.8, 1.2, 2.733],
     });
-    curY += (exRows.length + 1) * 0.36 + 0.2;
+    curY += (exRows.length + 1) * rh2 + 0.25;
   }
 
-  if (lowerKws.length > 0 && curY < CA.bottom - 1.5) {
+  if (lwRows.length > 0) {
     const lwLabelId = r.uid("lwl");
     r.textBox(s2, lwLabelId, CA.left, curY, CA.w, 0.3);
     r.setText(lwLabelId, `CPC引き下げ推奨（ROAS 200-400%）— ${lowerKws.length}件`);
     r.styleText(lwLabelId, { fontSize: 12, color: "E67C00", bold: true });
     r.alignText(lwLabelId, "CENTER");
-    curY += 0.32;
-
-    const lwHeader = ["商品", "KW", "現CPC", "推奨CPC", "ROAS", "アクション"];
-    const lwColW = [2.8, 3.0, 1.2, 1.5, 1.3, 2.933];
-    const maxLw = Math.min(lowerKws.length, Math.floor((CA.bottom - curY - 0.5) / 0.36) - 1);
-    const lwRows = lowerKws.slice(0, maxLw).map(k => {
-      const diff = k.recommendedCpc - k.cpc;
-      return [k.product, k.kw, `${k.cpc}円`, `${k.recommendedCpc}円(${diff})`, pctFmt(k.roas), "↓ 引き下げ"];
+    curY += 0.35;
+    r.addTextTable(s2, CA.left, curY, CA.w, 6, ["商品", "KW", "現CPC", "推奨CPC", "ROAS", "アクション"], lwRows, {
+      rh: rh2, headerFontSize: 10, dataFontSize: 9, colWidths: [2.8, 3.0, 1.2, 1.5, 1.3, 2.933],
     });
-    r.addTextTable(s2, CA.left, curY, CA.w, lwHeader.length, lwHeader, lwRows, {
-      rh: 0.36, headerFontSize: 9, dataFontSize: 8, colWidths: lwColW,
-    });
-    curY += (lwRows.length + 1) * 0.36 + 0.15;
+    curY += (lwRows.length + 1) * rh2 + 0.25;
   }
 
-  // No data fallback
-  if (excludeKws.length === 0 && lowerKws.length === 0) {
+  if (exRows.length === 0 && lwRows.length === 0) {
     const noId = r.uid("kwno");
-    r.textBox(s2, noId, CA.left, CA.top + 2.0, CA.w, 0.5);
+    r.textBox(s2, noId, CA.left, CA.top + CA.h * 0.4, CA.w, 0.5);
     r.setText(noId, "引き下げ・除外候補の該当KWなし（全KWが良好な状態）");
-    r.styleText(noId, { fontSize: 14, color: T.label });
+    r.styleText(noId, { fontSize: 16, color: T.label });
     r.alignText(noId, "CENTER");
   }
 
-  // Bottom summary
-  if (curY < CA.bottom - 0.6) {
-    const totalWaste = excludeKws.reduce((s, k) => s + k.spend, 0);
-    const summId = r.uid("kwsm");
-    r.textBox(s2, summId, CA.left + 0.2, Math.min(curY + 0.1, CA.bottom - 0.7), CA.w - 0.4, 0.5);
-    const summText = totalWaste > 0
-      ? `除外実施で月間${yen(totalWaste)}の広告費削減が見込めます。削減分を高ROAS KWへ再配分でROAS改善`
-      : "現在のKW構成は概ね効率的。引き続きモニタリングを継続";
-    r.setText(summId, summText);
-    r.styleText(summId, { fontSize: 12, color: T.brand, bold: true });
-    r.alignText(summId, "CENTER");
-  }
+  // Summary bar
+  const totalWaste = excludeKws.reduce((s, k) => s + k.spend, 0);
+  const summId = r.uid("kwsm");
+  const summY = Math.min(curY + 0.1, CA.bottom - 0.65);
+  const smBgId = r.uid("smbg");
+  r.roundRect(s2, smBgId, CA.left, summY, CA.w, 0.55);
+  r.fillShape(smBgId, T.brand);
+  r.textBox(s2, summId, CA.left + 0.2, summY + 0.08, CA.w - 0.4, 0.4);
+  const summText = totalWaste > 0
+    ? `除外実施で月間${yen(totalWaste)}の広告費削減見込み。削減分を高ROAS KWへ再配分でROAS改善`
+    : "現在のKW構成は概ね効率的。引き続きモニタリングを継続";
+  r.setText(summId, summText);
+  r.styleText(summId, { fontSize: 14, color: T.textWhite, bold: true });
+  r.alignText(summId, "CENTER");
+  r.valignText(summId, "MIDDLE");
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -652,43 +655,50 @@ function buildLineProposal(r, { line, rmMonth }) {
   const sid = r.newSlide("lineprop");
   r.contentSlide(sid, "■ 提案④ LINE友だち数拡大 — CRMリーチ強化");
 
+  // Layout: cards(1.0) + gap(0.2) + steps(2.6) + gap(0.2) + kpi(0.6) = 4.6
+  const cardH = 1.0;
+  const stepH = 2.6;
+  const kpiH = 0.6;
+  const gap = 0.2;
+  const totalH = cardH + gap + stepH + gap + kpiH;
+  const baseY = CA.top + Math.max(0, (CA.h - totalH) / 2);
+
   // Current status cards (2 cards)
   const cw = (CA.w - 0.2) / 2;
   const cards = [
-    { label: "現在の友だち数", value: `${numFmt(line.friendCount)}人`, sub: line.friendCount < 500 ? "母数不足 — 拡大が最優先" : "一定規模到達", color: line.friendCount < 500 ? "FFF3E0" : "E8F5E9" },
-    { label: `${rmMonth}月 LINE経由売上`, value: yen(line.totalSales), sub: `開封率 ${line.avgOpenRate}%`, color: "F5F6FA" },
+    { label: "現在の友だち数", value: `${numFmt(line.friendCount)}人`, sub: line.friendCount < 500 ? "母数不足 — 拡大が最優先" : "一定規模到達", color: line.friendCount < 500 ? T.brand : "197A4B" },
+    { label: `${rmMonth}月 LINE経由売上`, value: yen(line.totalSales), sub: `開封率 ${line.avgOpenRate}%`, color: T.brand },
   ];
   cards.forEach((c, i) => {
     const cx = CA.left + i * (cw + 0.2);
     const bgId = r.uid("lnc");
-    r.roundRect(sid, bgId, cx, CA.top, cw, 1.0);
+    r.roundRect(sid, bgId, cx, baseY, cw, cardH);
     r.fillShape(bgId, c.color);
     const lId = r.uid("lnl");
-    r.textBox(sid, lId, cx + 0.15, CA.top + 0.06, cw - 0.3, 0.25);
+    r.textBox(sid, lId, cx + 0.15, baseY + 0.06, cw - 0.3, 0.25);
     r.setText(lId, c.label);
-    r.styleText(lId, { fontSize: 11, color: T.label, bold: true });
+    r.styleText(lId, { fontSize: 11, color: T.textWhite, bold: true });
     r.alignText(lId, "CENTER");
     const vId = r.uid("lnv");
-    r.textBox(sid, vId, cx + 0.15, CA.top + 0.32, cw - 0.3, 0.4);
+    r.textBox(sid, vId, cx + 0.15, baseY + 0.32, cw - 0.3, 0.4);
     r.setText(vId, c.value);
-    r.styleText(vId, { fontSize: 22, color: T.brand, bold: true });
+    r.styleText(vId, { fontSize: 26, color: T.textWhite, bold: true });
     r.alignText(vId, "CENTER");
     const sId = r.uid("lns");
-    r.textBox(sid, sId, cx + 0.15, CA.top + 0.72, cw - 0.3, 0.22);
+    r.textBox(sid, sId, cx + 0.15, baseY + 0.72, cw - 0.3, 0.22);
     r.setText(sId, c.sub);
-    r.styleText(sId, { fontSize: 11, color: T.label });
+    r.styleText(sId, { fontSize: 11, color: T.textWhite });
     r.alignText(sId, "CENTER");
   });
 
   // 3-step funnel
-  const funnelY = CA.top + 1.25;
+  const funnelY = baseY + cardH + gap;
   const steps = [
     { num: "STEP 1", title: "購入完了ページ", desc: "サンクスページにLINE友だち登録バナーを設置。\n購入直後の高エンゲージメントを活用", timing: "即日実施可", color: "E3F2FD" },
     { num: "STEP 2", title: "同梱チラシ QRコード", desc: "商品発送時にLINEクーポン付きQRチラシを同梱。\n「次回500円OFF」で友だち追加を促進", timing: "1週間で準備", color: "E8F5E9" },
     { num: "STEP 3", title: "LINE限定セール告知", desc: "友だち限定の先行セール・クーポン配布で\nリピート購入を促進。開封率60%超の到達力を活用", timing: "月2回配信", color: "FFF3E0" },
   ];
   const stepW = (CA.w - 0.3) / 3;
-  const stepH = 2.2;
   steps.forEach((s, i) => {
     const sx = CA.left + i * (stepW + 0.15);
     const sbg = r.uid("stbg");
@@ -696,41 +706,41 @@ function buildLineProposal(r, { line, rmMonth }) {
     r.fillShape(sbg, s.color);
 
     const numId = r.uid("stn");
-    r.textBox(sid, numId, sx + 0.1, funnelY + 0.08, stepW - 0.2, 0.25);
+    r.textBox(sid, numId, sx + 0.15, funnelY + 0.12, stepW - 0.3, 0.25);
     r.setText(numId, s.num);
     r.styleText(numId, { fontSize: 11, color: T.brand, bold: true });
+    r.alignText(numId, "CENTER");
 
     const ttId = r.uid("stt");
-    r.textBox(sid, ttId, sx + 0.1, funnelY + 0.35, stepW - 0.2, 0.3);
+    r.textBox(sid, ttId, sx + 0.15, funnelY + 0.42, stepW - 0.3, 0.35);
     r.setText(ttId, s.title);
-    r.styleText(ttId, { fontSize: 12, color: T.brand, bold: true });
+    r.styleText(ttId, { fontSize: 14, color: T.brand, bold: true });
+    r.alignText(ttId, "CENTER");
 
     const ddId = r.uid("std");
-    r.textBox(sid, ddId, sx + 0.1, funnelY + 0.7, stepW - 0.2, 1.0);
+    r.textBox(sid, ddId, sx + 0.15, funnelY + 0.85, stepW - 0.3, 1.1);
     r.setText(ddId, s.desc);
-    r.styleText(ddId, { fontSize: 10, color: T.textBlack });
+    r.styleText(ddId, { fontSize: 11, color: T.textBlack });
+    r.alignText(ddId, "CENTER");
 
     const tmId = r.uid("stm");
-    r.textBox(sid, tmId, sx + 0.1, funnelY + stepH - 0.35, stepW - 0.2, 0.25);
+    r.textBox(sid, tmId, sx + 0.15, funnelY + stepH - 0.4, stepW - 0.3, 0.3);
     r.setText(tmId, s.timing);
-    r.styleText(tmId, { fontSize: 11, color: T.success, bold: true });
+    r.styleText(tmId, { fontSize: 12, color: T.success, bold: true });
     r.alignText(tmId, "CENTER");
   });
 
-  // Bottom: KPI targets
-  const kpiY = funnelY + stepH + 0.2;
-  if (kpiY < CA.bottom - 0.8) {
-    const kpiH = Math.min(0.7, CA.bottom - kpiY - 0.05);
-    const kpiBg = r.uid("lnkb");
-    r.roundRect(sid, kpiBg, CA.left, kpiY, CA.w, kpiH);
-    r.fillShape(kpiBg, T.brand);
-    const targetFriends = Math.max(Math.round(line.friendCount * 1.3), line.friendCount + 100);
-    const kpiTxt = r.uid("lnkt");
-    r.textBox(sid, kpiTxt, CA.left + 0.3, kpiY + 0.08, CA.w - 0.6, kpiH - 0.16);
-    r.setText(kpiTxt, `目標: 友だち数 ${numFmt(line.friendCount)}人 → ${numFmt(targetFriends)}人（+30%） / LINE経由売上 +50% / 実施期間: 1ヶ月`);
-    r.styleText(kpiTxt, { fontSize: 12, color: T.textWhite, bold: true });
-    r.alignText(kpiTxt, "CENTER");
-  }
+  // Bottom: KPI targets bar
+  const kpiY = funnelY + stepH + gap;
+  const kpiBg = r.uid("lnkb");
+  r.roundRect(sid, kpiBg, CA.left, kpiY, CA.w, kpiH);
+  r.fillShape(kpiBg, T.brand);
+  const targetFriends = Math.max(Math.round(line.friendCount * 1.3), line.friendCount + 100);
+  const kpiTxt = r.uid("lnkt");
+  r.textBox(sid, kpiTxt, CA.left + 0.3, kpiY + 0.1, CA.w - 0.6, kpiH - 0.2);
+  r.setText(kpiTxt, `目標: 友だち数 ${numFmt(line.friendCount)}人 → ${numFmt(targetFriends)}人（+30%） / LINE経由売上 +50% / 実施期間: 1ヶ月`);
+  r.styleText(kpiTxt, { fontSize: 14, color: T.textWhite, bold: true });
+  r.alignText(kpiTxt, "CENTER");
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -749,10 +759,10 @@ function buildRppCleanup(r, { kwOptimization, rpp }) {
 
   // Summary cards
   const cardData = [
-    { label: "除外候補KW", value: `${excludeKws.length}件`, color: "FFEBEE" },
-    { label: "無駄な広告費", value: yen(totalWaste), color: "FFEBEE" },
-    { label: "無駄クリック", value: `${numFmt(totalClicks)}回`, color: "FFF3E0" },
-    { label: "現在ROAS", value: pctFmt(rpp.roas_720h), color: "F5F6FA" },
+    { label: "除外候補KW", value: `${excludeKws.length}件`, color: "FE3939", tc: T.textWhite },
+    { label: "無駄な広告費", value: yen(totalWaste), color: "FE3939", tc: T.textWhite },
+    { label: "無駄クリック", value: `${numFmt(totalClicks)}回`, color: "E67C00", tc: T.textWhite },
+    { label: "現在ROAS", value: pctFmt(rpp.roas_720h), color: T.brand, tc: T.textWhite },
   ];
   const ccw = (CA.w - 0.45) / 4;
   cardData.forEach((c, i) => {
@@ -763,12 +773,12 @@ function buildRppCleanup(r, { kwOptimization, rpp }) {
     const lId = r.uid("rcl");
     r.textBox(sid, lId, cx + 0.1, CA.top + 0.06, ccw - 0.2, 0.22);
     r.setText(lId, c.label);
-    r.styleText(lId, { fontSize: 11, color: T.label, bold: true });
+    r.styleText(lId, { fontSize: 11, color: c.tc || T.label, bold: true });
     r.alignText(lId, "CENTER");
     const vId = r.uid("rcv");
     r.textBox(sid, vId, cx + 0.1, CA.top + 0.3, ccw - 0.2, 0.45);
     r.setText(vId, c.value);
-    r.styleText(vId, { fontSize: 20, color: T.brand, bold: true });
+    r.styleText(vId, { fontSize: 22, color: c.tc || T.brand, bold: true });
     r.alignText(vId, "CENTER");
   });
 
