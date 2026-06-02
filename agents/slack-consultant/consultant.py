@@ -30,11 +30,14 @@ COMMON_RULES = """
 • わからないことは「わからない」と言う
 
 Slack書式（厳守）:
-• 見出しは *太字* で書く（#や##は絶対使わない）
+• #や##やマークダウンは絶対使わない
+• *アスタリスク*も使わない
+• セクションタイトルは `バッククォート` で囲んで表示する（例: `経営戦略と意思決定支援`）
 • 箇条書きは「•」
-• 数値や固有名詞は `バッククォート`
-• 項目間は空行で区切り読みやすく
-• 回答の最初に1行で結論を *太字* で書く"""
+• 数値は `バッククォート` で囲む
+• セクション間は空行で区切る
+• 回答の最初に1行で結論を書く
+• 参照ソースは書かなくてよい（システムが自動付与する）"""
 
 
 def _get_system_prompt():
@@ -92,7 +95,7 @@ def generate_response(question, user_name=None, channel_context=None):
 
     if sources:
         source_list = "\n".join(f"• {s}" for s in sorted(sources)[:5])
-        answer += f"\n\n📚 _参照ソース:_\n{source_list}"
+        answer += f"\n\n———————————————————\n📚 _参照ソース_\n{source_list}"
 
     return answer
 
