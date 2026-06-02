@@ -107,13 +107,13 @@ def generate_response(question, user_name=None, channel_context=None):
     channel_filter = _detect_channel_filter(question)
 
     if channel_filter:
-        search_results = knowledge_base.search(question, n_results=8)
+        search_results = knowledge_base.search(question, n_results=15)
         relevant = [r for r in search_results if channel_filter in (r["metadata"].get("file_name", "") + r["metadata"].get("channel_name", "")).lower()]
         if not relevant:
-            relevant = search_results[:3]
-        search_results = relevant[:5]
+            relevant = search_results[:5]
+        search_results = relevant[:10]
     else:
-        search_results = knowledge_base.search(question, n_results=5)
+        search_results = knowledge_base.search(question, n_results=15)
 
     context_parts = []
     sources = set()

@@ -125,8 +125,40 @@ def index_documents(documents):
     return total_chunks
 
 
-def search(query, n_results=8, source_type=None):
-    """Search the knowledge base for relevant chunks."""
+def _keyword_search(collection, query, n_results):
+    """Keyword-based search using ChromaDB where filter."""
+    import re
+    words = re.findall(r'[\w]+', query)
+    results_map = {}
+
+    for word in words:
+        if len(word) < 2:
+            continue
+        try:
+            res = collection.query(
+                query_texts=[word],
+                n_results=min(n_results, collection.count()),
+                where_document={"$contains": word},
+            )
+            for i in range(len(res["ids"][0])):
+                doc_id = res["ids"][0][i]
+                if doc_id not in results_map:
+                    results_map[doc_id] = {
+                        "id": doc_id,
+                        "text": res["documents"][0][i],
+                        "metadata": res["metadatas"][0][i],
+                        "keyword_hits": 0,
+                    }
+                results_map[doc_id]["keyword_hits"] += 1
+        except Exception:
+            continue
+
+    ranked = sorted(results_map.values(), key=lambda x: x["keyword_hits"], reverse=True)
+    return ranked[:n_results]
+
+
+def search(query, n_results=15, source_type=None):
+    """Hybrid search: vector similarity + keyword matching."""
     client = _get_client()
     collection = _get_collection(client)
 
@@ -137,22 +169,51 @@ def search(query, n_results=8, source_type=None):
     if source_type:
         where_filter = {"source_type": source_type}
 
-    results = collection.query(
+    vector_results = collection.query(
         query_texts=[query],
         n_results=min(n_results, collection.count()),
         where=where_filter,
     )
 
-    formatted = []
-    for i in range(len(results["ids"][0])):
-        formatted.append(
-            {
-                "id": results["ids"][0][i],
-                "text": results["documents"][0][i],
-                "metadata": results["metadatas"][0][i],
-                "distance": results["distances"][0][i] if results.get("distances") else None,
+    vector_ranked = {}
+    for i in range(len(vector_results["ids"][0])):
+        doc_id = vector_results["ids"][0][i]
+        distance = vector_results["distances"][0][i] if vector_results.get("distances") else 1.0
+        vector_ranked[doc_id] = {
+            "id": doc_id,
+            "text": vector_results["documents"][0][i],
+            "metadata": vector_results["metadatas"][0][i],
+            "vector_score": 1.0 - distance,
+            "keyword_score": 0.0,
+        }
+
+    keyword_results = _keyword_search(collection, query, n_results)
+    for kr in keyword_results:
+        doc_id = kr["id"]
+        if doc_id in vector_ranked:
+            vector_ranked[doc_id]["keyword_score"] = kr["keyword_hits"] / max(len(keyword_results), 1)
+        else:
+            vector_ranked[doc_id] = {
+                "id": doc_id,
+                "text": kr["text"],
+                "metadata": kr["metadata"],
+                "vector_score": 0.0,
+                "keyword_score": kr["keyword_hits"] / max(len(keyword_results), 1),
             }
-        )
+
+    for item in vector_ranked.values():
+        item["hybrid_score"] = item["vector_score"] * 0.5 + item["keyword_score"] * 0.5
+
+    ranked = sorted(vector_ranked.values(), key=lambda x: x["hybrid_score"], reverse=True)
+
+    formatted = []
+    for item in ranked[:n_results]:
+        formatted.append({
+            "id": item["id"],
+            "text": item["text"],
+            "metadata": item["metadata"],
+            "distance": 1.0 - item["hybrid_score"],
+        })
 
     return formatted
 
