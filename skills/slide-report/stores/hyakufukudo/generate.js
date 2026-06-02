@@ -44,7 +44,6 @@ async function generateReport(opts = {}) {
 
   const yoyLabels = monthlyData.map(m => m.label);
 
-  // ── Init renderer ──
   const r = new SlideRenderer();
   if (config.slidesFileId) {
     await r.initExisting(config.slidesFileId);
@@ -152,14 +151,6 @@ async function generateReport(opts = {}) {
     message: "ROAS=0%のKW（✕除外）は損失発生中。高CPC KWは除外で対応",
   });
 
-  if (kwOptimization && kwOptimization.length > 0) {
-    S.kwOptimizationTable(r, {
-      kwOptimization,
-      title: "■ RPP KW最適化 具体アクション一覧",
-      message: ai.kwOptMessage || "ROAS実績に基づくCPC調整提案。800%超は引上げ、200%未満は引下げ/除外で効率改善",
-    });
-  }
-
   // 04 CRM実績
   S.section(r, "04", "CRM実績");
 
@@ -210,109 +201,48 @@ async function generateReport(opts = {}) {
     message: ai.measuresMessage || `イベント日CVR平均${eventAvgCvr}%、非イベント日${nonEventAvgCvr}%。イベント日に売上${eventSalesShare}%が集中\nイベント設計は成功。課題は非イベント日のCVR改善`,
   });
 
-  // 06 改善提案・スケジュール
+  // ══════════════════════════════════════════════════════════════
+  // 06 改善提案 — テンプレートなし、直接API描画
+  // ══════════════════════════════════════════════════════════════
   S.section(r, "06", "改善提案・スケジュール");
 
-  const defaultStrategies = [
-    { priority_display: "★★★", name: "RPP KW最適化", target: "広告効率改善", expected_effect: `ROAS ${pctFmt(rpp.roas_720h)}→1,100%+、CPC引き下げでコスト削減` },
-    { priority_display: "★★★", name: `${topProduct.name || "主力商品"}LP・クリエイティブ改善`, target: "購入率改善", expected_effect: "CVR +1.5pt改善で月間売上大幅UP" },
-    { priority_display: "★★☆", name: "SKU統合（バリエーション集約）", target: "レビュー集約", expected_effect: "複数SKU→1SKUでレビュー・アクセス集約。検索順位向上" },
-    { priority_display: "★★☆", name: "LINE友だち数拡大", target: "CRMリーチ拡大", expected_effect: "友だち母数拡大でCRM売上UP" },
-    { priority_display: "★☆☆", name: "低効率RPP停止判断", target: "コスト最適化", expected_effect: "ROAS=0 KW除外で損失削減" },
-  ];
-
+  // --- 施策一覧スライド ---
   S.strategyList(r, {
-    strategies: ai.strategies || defaultStrategies,
+    strategies: ai.strategies || [
+      { priority_display: "★★★", name: "RPP KW最適化", target: "広告効率改善", expected_effect: `ROAS ${pctFmt(rpp.roas_720h)}→1,100%+、CPC引き下げでコスト削減` },
+      { priority_display: "★★★", name: `${topProduct.name || "主力商品"}LP改善`, target: "購入率改善", expected_effect: "CVR +1.5pt改善で月間売上大幅UP" },
+      { priority_display: "★★☆", name: "SKU統合（バリエーション集約）", target: "レビュー集約", expected_effect: "複数SKU→1SKUでレビュー・アクセス集約。検索順位向上" },
+      { priority_display: "★★☆", name: "LINE友だち数拡大", target: "CRMリーチ拡大", expected_effect: "友だち母数拡大でCRM売上UP" },
+      { priority_display: "★☆☆", name: "低効率RPP停止判断", target: "コスト最適化", expected_effect: "ROAS=0 KW除外で損失削減" },
+    ],
     bottleneck: ai.bottleneck || `ボトルネック: ${topProduct.name || "主力商品"}への売上集中（${topProduct.share || 0}%）と非イベント日のCVR低迷（${nonEventAvgCvr}%）。商品ポートフォリオ分散と常時CVR改善が必要`,
   });
 
-  const defaultDetails = [
-    { title: "■ 改善提案① RPP KW最適化", priority: "優先度 ★★★", target: "広告効率改善",
-      issues: ["低ROAS KWが広告費を圧迫", "ROAS=0%のKWで無駄クリック発生", "高ROAS KWのCPC引き上げ余地あり"],
-      actions: ["高ROAS KW（800%超）のCPC引き上げ", "低ROAS KW（200-400%）のCPC引き下げ", "ROAS=0%の高CPC KWを除外設定"],
-      kpis: [{ label: "ROAS（現状）", value: pctFmt(rpp.roas_720h) }, { label: "ROAS（目標）", value: "1,100%+" }, { label: "実施期間", value: "即日〜1週間" }],
-      comment: "KW単位の実績データに基づく精緻な最適化" },
-    { title: `■ 改善提案② ${topProduct.name || "主力商品"}LP改善`, priority: "優先度 ★★★", target: "購入率改善（CVR向上）",
-      product: `対象: ${topProduct.name || "主力商品"}（売上構成比${topProduct.share || 0}%）`,
-      issues: ["ファーストビューの訴求力不足", "商品説明文が長文テキストのみ", "限定感・緊急性の訴求が不足"],
-      actions: ["ヒーロー画像をUSPコピー付きに刷新", "競合比較表を商品説明上部に追加", "「残りわずか」バッジ画像を追加"],
-      kpis: [{ label: "CVR（現状）", value: products.length > 0 ? pctFmt(products[0].access > 0 ? products[0].orders / products[0].access * 100 : 0) : "-" }, { label: "CVR（目標）", value: "+1.5pt改善" }, { label: "実施期間", value: "2週間" }],
-      comment: `売上構成比${topProduct.share || 0}%の主力商品。CVR改善で大きなインパクト` },
-    { title: "■ 改善提案③ SKU統合", priority: "優先度 ★★☆", target: "レビュー・アクセス集約",
-      issues: ["主力商品が複数SKUに分散", "SKU分散で検索順位に不利"],
-      actions: ["バリエーション機能で1SKUに統合", "統合後の検索順位モニタリング"],
-      kpis: [{ label: "レビュー集約効果", value: "検索順位向上" }, { label: "実施期間", value: "3週間" }],
-      comment: "SKU統合は楽天SEOの基本施策" },
+  // --- 提案①: KW最適化ダッシュボード ---
+  buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMonth });
+
+  // --- 提案②: LP改善提案 ---
+  buildLpProposal(r, { topProduct, products, screenshots, ai, cur });
+
+  // --- 提案③: SKU統合ビジュアル ---
+  buildSkuVisual(r, { skuGroups, products });
+
+  // --- 提案④⑤: 残りの改善提案 ---
+  const remainingDetails = [
     { title: "■ 改善提案④ LINE友だち数拡大", priority: "優先度 ★★☆", target: "CRMリーチ拡大",
-      issues: ["LINE友だち数が少なくCRM売上が限定的", "新規→リピート転換導線が未整備", "同梱物でのLINE訴求が不足"],
+      issues: ["LINE友だち数が少なくCRM売上が限定的", "新規→リピート転換導線が未整備"],
       actions: ["購入後サンクスページにLINE登録導線を設置", "同梱物にQRコード付きLINEクーポンを追加", "LINE限定セール告知でリピート促進"],
-      kpis: [{ label: "友だち数（現状）", value: line ? `${line.friends || 0}人` : "-" }, { label: "友だち数（目標）", value: "+30%増" }, { label: "実施期間", value: "1ヶ月" }],
+      kpis: [{ label: "友だち数（現状）", value: `${numFmt(line.friendCount)}人` }, { label: "友だち数（目標）", value: "+30%増" }, { label: "実施期間", value: "1ヶ月" }],
       comment: "CRM母数拡大でリピート売上の底上げを狙う" },
-    { title: "■ 改善提案⑤ 低効率RPP停止判断", priority: "優先度 ★☆☆", target: "コスト最適化",
-      issues: ["ROAS=0%のKWで広告費が消化されている", "低CPC KWでも蓄積コストが無視できない", "停止判断の基準が不明確"],
-      actions: ["ROAS 200%未満かつ30クリック超のKWをリスト化", "ROAS=0%のKWを即時除外設定", "月次で停止判断レビューを実施"],
-      kpis: [{ label: "削減対象コスト", value: "低ROAS KW合計" }, { label: "ROAS閾値", value: "200%未満" }, { label: "実施期間", value: "即日" }],
+    { title: "■ 改善提案⑤ 低効率RPP停止", priority: "優先度 ★☆☆", target: "コスト最適化",
+      issues: ["ROAS=0%のKWで広告費が消化されている", "停止判断基準が不明確"],
+      actions: ["ROAS 200%未満かつ30クリック超のKWをリスト化", "ROAS=0%のKWを即時除外", "月次で停止判断レビュー実施"],
+      kpis: [{ label: "削減対象", value: "低ROAS KW合計" }, { label: "ROAS閾値", value: "200%未満" }, { label: "実施", value: "即日" }],
       comment: "無駄な広告費を削減し、高効率KWへの再配分を行う" },
   ];
+  (ai.strategyDetails || remainingDetails).forEach(sd => S.strategyDetail(r, sd));
 
-  (ai.strategyDetails || defaultDetails).forEach(sd => S.strategyDetail(r, sd));
-
-  // SKU統合提案スライド
-  if (skuGroups && skuGroups.length > 0) {
-    S.skuConsolidation(r, {
-      skuGroups,
-      title: "■ SKU統合提案 — 統合前後の構成",
-      message: `${skuGroups.length}グループ ${skuGroups.reduce((s, g) => s + g.variantCount, 0)}SKU → ${skuGroups.length}SKUに統合可能。レビュー・アクセス集約で検索順位向上`,
-    });
-  }
-
-  // LP改善スライド
-  const ownShots = screenshots.filter(s => !s.isCompetitor);
-  const compShots = screenshots.filter(s => s.isCompetitor);
-  if (ownShots.length > 0 || compShots.length > 0) {
-    S.lpComparison(r, {
-      screenshots,
-      title: "■ LP改善ポイント（スマホ表示）",
-      improvements: ai.lpImprovements || [
-        "ファーストビュー: USP（独自の強み）が一目で伝わるコピーを画像に重ねる",
-        "商品説明: テキスト→比較表+アイコンで視認性UP（スマホスクロール対策）",
-        "緊急性訴求: 「期間限定」「残りわずか」バッジを上部に追加",
-        "レビュー訴求: ★評価と件数をファーストビュー内に表示",
-      ],
-    });
-    if (ownShots[0]) {
-      S.lpImprovementDetail(r, {
-        productName: ownShots[0].name || topProduct.name || "主力商品",
-        screenshots,
-        issues: ai.lpIssues || [
-          "ファーストビューに価格訴求が目立たない",
-          "商品説明が長文テキストのみでスマホでは読みにくい",
-          "競合と比較した差別化ポイントが不明確",
-        ],
-        actions: ai.lpActions || [
-          "ヒーロー画像にUSPコピー（数値入り）をオーバーレイ",
-          "商品説明を比較表+アイコン形式に刷新",
-          "「○○ランキング1位」「レビュー★4.5」等の実績バッジを追加",
-        ],
-      });
-    }
-  } else {
-    S.lpImprovementDetail(r, {
-      productName: topProduct.name || "主力商品",
-      screenshots: [],
-      issues: ai.lpIssues || [
-        "ファーストビューに価格訴求が目立たない",
-        "商品説明が長文テキストのみでスマホでは読みにくい",
-        "競合と比較した差別化ポイントが不明確",
-      ],
-      actions: ai.lpActions || [
-        "ヒーロー画像にUSPコピー（数値入り）をオーバーレイ",
-        "商品説明を比較表+アイコン形式に刷新",
-        "「○○ランキング1位」「レビュー★4.5」等の実績バッジを追加",
-      ],
-    });
-  }
-
+  // --- スケジュール ---
   const nextMonth = parseInt(rmMonth) + 1 > 12 ? 1 : parseInt(rmMonth) + 1;
   S.schedule(r, {
     nextMonth,
@@ -336,18 +266,389 @@ async function generateReport(opts = {}) {
     ],
   });
 
-  // ── Execute ──
   const url = await r.execute();
   console.log(`  → ${url}`);
   return url;
+}
+
+// ══════════════════════════════════════════════════════════════
+// 提案①: KW最適化ダッシュボード（2ページ）
+// ══════════════════════════════════════════════════════════════
+function buildKwDashboard(r, { kwOptimization, kwHighROAS, kwLowROAS, rpp, rmMonth }) {
+  const CA = { top: 0.75, bottom: 7.05, left: 0.3, w: 12.733, h: 6.3 };
+
+  // Page 1: サマリ + 引き上げ推奨
+  r.pn++;
+  const s1 = r.newSlide("kwdash1");
+  r.contentSlide(s1, "■ 提案① RPP KW最適化ダッシュボード");
+
+  // Top: 3 KPI cards
+  const upKws = (kwOptimization || []).filter(k => k.action === "raise");
+  const downKws = (kwOptimization || []).filter(k => k.action === "lower" || k.action === "exclude");
+  const savingEst = downKws.reduce((s, k) => s + k.spend, 0);
+  const kpis = [
+    { label: "引き上げ推奨KW", value: `${upKws.length}件`, color: "E8F5E9" },
+    { label: "引き下げ/除外候補", value: `${downKws.length}件`, color: "FFF3E0" },
+    { label: "削減可能広告費（推定）", value: yen(savingEst), color: "FFEBEE" },
+  ];
+  const cardW = (CA.w - 0.3) / 3;
+  kpis.forEach((kpi, i) => {
+    const cx = CA.left + i * (cardW + 0.15);
+    const bgId = r.uid("kc");
+    r.roundRect(s1, bgId, cx, CA.top, cardW, 1.1);
+    r.fillShape(bgId, kpi.color);
+    const lId = r.uid("kcl");
+    r.textBox(s1, lId, cx + 0.15, CA.top + 0.08, cardW - 0.3, 0.3);
+    r.setText(lId, kpi.label);
+    r.styleText(lId, { fontSize: 10, color: T.label, bold: true });
+    const vId = r.uid("kcv");
+    r.textBox(s1, vId, cx + 0.15, CA.top + 0.4, cardW - 0.3, 0.6);
+    r.setText(vId, kpi.value);
+    r.styleText(vId, { fontSize: 24, color: T.brand, bold: true });
+  });
+
+  // Bottom: 引き上げ推奨テーブル
+  const tableY = CA.top + 1.35;
+  const tableHeader = ["商品", "KW", "現CPC", "推奨CPC", "ROAS", "判定"];
+  const tableColW = [2.8, 3.0, 1.3, 1.5, 1.3, 2.833];
+  const raiseRows = upKws.slice(0, 8).map(k => {
+    const diff = k.recommendedCpc - k.cpc;
+    return [k.product, k.kw, `${k.cpc}円`, `${k.recommendedCpc}円(+${diff})`, pctFmt(k.roas), "↑ 引き上げ"];
+  });
+  if (raiseRows.length > 0) {
+    const subId = r.uid("kst");
+    r.textBox(s1, subId, CA.left, tableY - 0.03, CA.w, 0.3);
+    r.setText(subId, `CPC引き上げ推奨（ROAS 800%超）— ${upKws.length}件中上位${raiseRows.length}件`);
+    r.styleText(subId, { fontSize: 10, color: T.success, bold: true });
+    r.addTextTable(s1, CA.left, tableY + 0.28, CA.w, tableHeader.length, tableHeader, raiseRows, {
+      rh: 0.36, headerFontSize: 9, dataFontSize: 8, colWidths: tableColW,
+    });
+  } else {
+    const noId = r.uid("kno");
+    r.textBox(s1, noId, CA.left, tableY + 0.5, CA.w, 0.5);
+    r.setText(noId, "該当するKWデータなし");
+    r.styleText(noId, { fontSize: 14, color: T.label });
+    r.alignText(noId, "CENTER");
+  }
+
+  // Page 2: 引き下げ/除外候補
+  r.pn++;
+  const s2 = r.newSlide("kwdash2");
+  r.contentSlide(s2, "■ 提案① RPP KW最適化 — 引き下げ・除外候補");
+
+  const excludeKws = (kwOptimization || []).filter(k => k.action === "exclude");
+  const lowerKws = (kwOptimization || []).filter(k => k.action === "lower");
+
+  let curY = CA.top;
+
+  if (excludeKws.length > 0) {
+    const exLabelId = r.uid("exl");
+    r.textBox(s2, exLabelId, CA.left, curY, CA.w, 0.3);
+    r.setText(exLabelId, `即時除外推奨（ROAS=0%, 広告費${yen(excludeKws.reduce((s, k) => s + k.spend, 0))}が損失）`);
+    r.styleText(exLabelId, { fontSize: 10, color: T.negative, bold: true });
+    curY += 0.32;
+
+    const exHeader = ["商品", "KW", "CPC", "広告費（損失）", "クリック", "アクション"];
+    const exColW = [2.8, 3.0, 1.2, 1.8, 1.2, 2.733];
+    const exRows = excludeKws.slice(0, 5).map(k => [k.product, k.kw, `${k.cpc}円`, yen(k.spend), `${k.clicks}`, "✕ 除外"]);
+    r.addTextTable(s2, CA.left, curY, CA.w, exHeader.length, exHeader, exRows, {
+      rh: 0.36, headerFontSize: 9, dataFontSize: 8, colWidths: exColW,
+    });
+    curY += (exRows.length + 1) * 0.36 + 0.2;
+  }
+
+  if (lowerKws.length > 0 && curY < CA.bottom - 1.5) {
+    const lwLabelId = r.uid("lwl");
+    r.textBox(s2, lwLabelId, CA.left, curY, CA.w, 0.3);
+    r.setText(lwLabelId, `CPC引き下げ推奨（ROAS 200-400%）— ${lowerKws.length}件`);
+    r.styleText(lwLabelId, { fontSize: 10, color: "E67C00", bold: true });
+    curY += 0.32;
+
+    const lwHeader = ["商品", "KW", "現CPC", "推奨CPC", "ROAS", "アクション"];
+    const lwColW = [2.8, 3.0, 1.2, 1.5, 1.3, 2.933];
+    const maxLw = Math.min(lowerKws.length, Math.floor((CA.bottom - curY - 0.5) / 0.36) - 1);
+    const lwRows = lowerKws.slice(0, maxLw).map(k => {
+      const diff = k.recommendedCpc - k.cpc;
+      return [k.product, k.kw, `${k.cpc}円`, `${k.recommendedCpc}円(${diff})`, pctFmt(k.roas), "↓ 引き下げ"];
+    });
+    r.addTextTable(s2, CA.left, curY, CA.w, lwHeader.length, lwHeader, lwRows, {
+      rh: 0.36, headerFontSize: 9, dataFontSize: 8, colWidths: lwColW,
+    });
+    curY += (lwRows.length + 1) * 0.36 + 0.15;
+  }
+
+  // No data fallback
+  if (excludeKws.length === 0 && lowerKws.length === 0) {
+    const noId = r.uid("kwno");
+    r.textBox(s2, noId, CA.left, CA.top + 2.0, CA.w, 0.5);
+    r.setText(noId, "引き下げ・除外候補の該当KWなし（全KWが良好な状態）");
+    r.styleText(noId, { fontSize: 14, color: T.label });
+    r.alignText(noId, "CENTER");
+  }
+
+  // Bottom summary
+  if (curY < CA.bottom - 0.6) {
+    const totalWaste = excludeKws.reduce((s, k) => s + k.spend, 0);
+    const summId = r.uid("kwsm");
+    r.textBox(s2, summId, CA.left + 0.2, Math.min(curY + 0.1, CA.bottom - 0.7), CA.w - 0.4, 0.5);
+    const summText = totalWaste > 0
+      ? `除外実施で月間${yen(totalWaste)}の広告費削減が見込めます。削減分を高ROAS KWへ再配分でROAS改善`
+      : "現在のKW構成は概ね効率的。引き続きモニタリングを継続";
+    r.setText(summId, summText);
+    r.styleText(summId, { fontSize: 12, color: T.brand, bold: true });
+    r.alignText(summId, "CENTER");
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// 提案②: LP改善提案
+// ══════════════════════════════════════════════════════════════
+function buildLpProposal(r, { topProduct, products, screenshots, ai, cur }) {
+  const CA = { top: 0.75, bottom: 7.05, left: 0.3, w: 12.733, h: 6.3 };
+
+  r.pn++;
+  const sid = r.newSlide("lpprop");
+  r.contentSlide(sid, `■ 提案② LP改善 — ${topProduct.name ? topProduct.name.slice(0, 20) : "主力商品"}`);
+
+  // Left: Product info card
+  const cardW = 5.8;
+  const bgId = r.uid("lpbg");
+  r.roundRect(sid, bgId, CA.left, CA.top, cardW, 2.8);
+  r.fillShape(bgId, "F5F6FA");
+
+  const nameId = r.uid("lpn");
+  r.textBox(sid, nameId, CA.left + 0.2, CA.top + 0.12, cardW - 0.4, 0.5);
+  r.setText(nameId, topProduct.name ? topProduct.name.slice(0, 40) : "主力商品");
+  r.styleText(nameId, { fontSize: 13, color: T.brand, bold: true });
+
+  const topCvr = topProduct.access > 0 ? (topProduct.orders / topProduct.access * 100) : 0;
+  const statsText = [
+    `売上: ${yen(topProduct.sales || 0)}（構成比 ${topProduct.share || 0}%）`,
+    `アクセス: ${numFmt(topProduct.access || 0)} / 受注: ${topProduct.orders || 0}件`,
+    `CVR: ${topCvr.toFixed(2)}%（全体平均 ${cur.cvr.toFixed(2)}%）`,
+    `広告費: ${yen(topProduct.adCost || 0)}`,
+  ].join("\n");
+  const stId = r.uid("lps");
+  r.textBox(sid, stId, CA.left + 0.2, CA.top + 0.65, cardW - 0.4, 1.4);
+  r.setText(stId, statsText);
+  r.styleText(stId, { fontSize: 10, color: T.textBlack });
+
+  const cvrDiff = topCvr - cur.cvr;
+  const verdictId = r.uid("lpv");
+  r.textBox(sid, verdictId, CA.left + 0.2, CA.top + 2.1, cardW - 0.4, 0.55);
+  const verdict = cvrDiff >= 0
+    ? `CVRは全体平均を${cvrDiff.toFixed(1)}pt上回る。維持しつつ客単価改善を検討`
+    : `CVRが全体平均を${Math.abs(cvrDiff).toFixed(1)}pt下回る。LP改善で+1.5ptの伸びしろ`;
+  r.setText(verdictId, verdict);
+  r.styleText(verdictId, { fontSize: 10, color: cvrDiff >= 0 ? T.success : T.negative, bold: true });
+
+  // Right: Improvement points (3 cards)
+  const rightX = CA.left + cardW + 0.25;
+  const rightW = CA.w - cardW - 0.25;
+  const improvements = [
+    { icon: "01", title: "ファーストビュー刷新", desc: "USPコピー+調理シーン画像のオーバーレイ。離脱率低下を狙う", effect: "CVR +0.5pt" },
+    { icon: "02", title: "商品説明の視覚化", desc: "テキスト→比較表+アイコン形式に変更。スマホスクロール離脱を防止", effect: "CVR +0.5pt" },
+    { icon: "03", title: "緊急性・実績訴求の追加", desc: "「残りわずか」バッジ・ランキング1位表示・レビュー数をFV内に配置", effect: "CVR +0.5pt" },
+  ];
+  improvements.forEach((imp, i) => {
+    const iy = CA.top + i * 0.95;
+    const ibg = r.uid("impbg");
+    r.roundRect(sid, ibg, rightX, iy, rightW, 0.85);
+    r.fillShape(ibg, "FFFFFF");
+    r.applyShadow(sid, ibg, rightX, iy, rightW, 0.85);
+
+    const iconId = r.uid("ic");
+    r.roundRect(sid, iconId, rightX + 0.1, iy + 0.18, 0.5, 0.5);
+    r.fillShape(iconId, T.brand);
+    const icTxt = r.uid("ict");
+    r.textBox(sid, icTxt, rightX + 0.1, iy + 0.22, 0.5, 0.45);
+    r.setText(icTxt, imp.icon);
+    r.styleText(icTxt, { fontSize: 16, color: T.textWhite, bold: true });
+    r.alignText(icTxt, "CENTER");
+
+    const ttId = r.uid("it");
+    r.textBox(sid, ttId, rightX + 0.7, iy + 0.08, rightW - 1.0, 0.3);
+    r.setText(ttId, imp.title);
+    r.styleText(ttId, { fontSize: 11, color: T.brand, bold: true });
+
+    const ddId = r.uid("id");
+    r.textBox(sid, ddId, rightX + 0.7, iy + 0.35, rightW - 1.0, 0.4);
+    r.setText(ddId, imp.desc);
+    r.styleText(ddId, { fontSize: 8, color: T.label });
+
+    const efId = r.uid("ef");
+    r.textBox(sid, efId, rightX + rightW - 1.4, iy + 0.08, 1.2, 0.25);
+    r.setText(efId, imp.effect);
+    r.styleText(efId, { fontSize: 9, color: T.success, bold: true });
+    r.alignText(efId, "END");
+  });
+
+  // Bottom: Impact summary bar
+  const barY = CA.top + 3.2;
+  const barBg = r.uid("bar");
+  r.roundRect(sid, barBg, CA.left, barY, CA.w, 0.65);
+  r.fillShape(barBg, T.brand);
+  const barTxt = r.uid("bart");
+  r.textBox(sid, barTxt, CA.left + 0.3, barY + 0.08, CA.w - 0.6, 0.5);
+  const impactSales = Math.round(cur.sales * 0.015 / (cur.cvr / 100));
+  r.setText(barTxt, `LP改善による想定インパクト: CVR +1.5pt → 月間売上 +${yen(impactSales)}（現状${yen(cur.sales)}の${(impactSales / cur.sales * 100).toFixed(0)}%増）`);
+  r.styleText(barTxt, { fontSize: 13, color: T.textWhite, bold: true });
+  r.alignText(barTxt, "CENTER");
+
+  // Bottom half: Before/After visualization
+  const vizY = barY + 0.9;
+  const halfW = (CA.w - 0.4) / 2;
+
+  // Before
+  const bfBg = r.uid("bfbg");
+  r.roundRect(sid, bfBg, CA.left, vizY, halfW, 2.6);
+  r.fillShape(bfBg, "FFF3E0");
+
+  const bfLabel = r.uid("bfl");
+  r.textBox(sid, bfLabel, CA.left + 0.15, vizY + 0.08, halfW - 0.3, 0.3);
+  r.setText(bfLabel, "BEFORE（現状の課題）");
+  r.styleText(bfLabel, { fontSize: 11, color: T.negative, bold: true });
+
+  const beforeItems = [
+    "- ファーストビューに商品の強み（USP）が不明確",
+    "- 商品説明が長文テキストのみ（スマホで読まれない）",
+    "- 限定感・緊急性の訴求が不足",
+    "- 競合との差別化ポイントが伝わらない",
+    "- レビュー・ランキング実績が目立たない位置",
+  ];
+  const bfTxt = r.uid("bft");
+  r.textBox(sid, bfTxt, CA.left + 0.15, vizY + 0.42, halfW - 0.3, 2.1);
+  r.setText(bfTxt, beforeItems.join("\n"));
+  r.styleText(bfTxt, { fontSize: 9, color: T.textBlack });
+
+  // Arrow
+  const arrId = r.uid("arr");
+  r.textBox(sid, arrId, CA.left + halfW, vizY + 0.9, 0.4, 0.8);
+  r.setText(arrId, "→");
+  r.styleText(arrId, { fontSize: 24, color: T.brand, bold: true });
+  r.alignText(arrId, "CENTER");
+
+  // After
+  const afX = CA.left + halfW + 0.4;
+  const afBg = r.uid("afbg");
+  r.roundRect(sid, afBg, afX, vizY, halfW, 2.6);
+  r.fillShape(afBg, "E8F5E9");
+
+  const afLabel = r.uid("afl");
+  r.textBox(sid, afLabel, afX + 0.15, vizY + 0.08, halfW - 0.3, 0.3);
+  r.setText(afLabel, "AFTER（改善後イメージ）");
+  r.styleText(afLabel, { fontSize: 11, color: T.success, bold: true });
+
+  const afterItems = [
+    "- ヒーロー画像にUSPコピー重ね（「○○ランキング1位」）",
+    "- 比較表+アイコンで商品説明を視覚化",
+    "- 「残りわずか」「期間限定」バッジを上部に配置",
+    "- 競合比較チャートで優位性を明示",
+    "- レビュー★4.5・件数をファーストビュー内に表示",
+  ];
+  const afTxt = r.uid("aft");
+  r.textBox(sid, afTxt, afX + 0.15, vizY + 0.42, halfW - 0.3, 2.1);
+  r.setText(afTxt, afterItems.join("\n"));
+  r.styleText(afTxt, { fontSize: 9, color: T.textBlack });
+}
+
+// ══════════════════════════════════════════════════════════════
+// 提案③: SKU統合ビジュアル
+// ══════════════════════════════════════════════════════════════
+function buildSkuVisual(r, { skuGroups, products }) {
+  if (!skuGroups || skuGroups.length === 0) return;
+  const CA = { top: 0.75, bottom: 7.05, left: 0.3, w: 12.733, h: 6.3 };
+
+  r.pn++;
+  const sid = r.newSlide("skuprop");
+  r.contentSlide(sid, "■ 提案③ SKU統合 — 統合前後の構成");
+
+  // Header stats
+  const totalVariants = skuGroups.reduce((s, g) => s + g.variantCount, 0);
+  const statsId = r.uid("sks");
+  r.textBox(sid, statsId, CA.left, CA.top, CA.w, 0.35);
+  r.setText(statsId, `${skuGroups.length}グループ / ${totalVariants}SKU → 統合後 ${skuGroups.length}SKU（${totalVariants - skuGroups.length}SKU削減）`);
+  r.styleText(statsId, { fontSize: 11, color: T.brand, bold: true });
+
+  const groups = skuGroups.slice(0, 4);
+  const rowH = Math.min(1.25, (CA.h - 0.8) / Math.max(groups.length, 1));
+  const beforeW = 5.5;
+  const arrowW = 0.7;
+  const afterW = CA.w - beforeW - arrowW - 0.2;
+
+  groups.forEach((g, i) => {
+    const gy = CA.top + 0.45 + i * (rowH + 0.1);
+
+    // Before card
+    const bfBg = r.uid("skbf");
+    r.roundRect(sid, bfBg, CA.left, gy, beforeW, rowH);
+    r.fillShape(bfBg, "FFF8E1");
+
+    const bfTitle = r.uid("skbt");
+    r.textBox(sid, bfTitle, CA.left + 0.12, gy + 0.06, beforeW - 0.24, 0.25);
+    r.setText(bfTitle, `統合前: ${g.variantCount}SKU`);
+    r.styleText(bfTitle, { fontSize: 9, color: T.negative, bold: true });
+
+    const variantLines = g.variants.map(v => {
+      const tag = v.isSS ? "[SS]" : v.isMedama ? "[目玉]" : "[通常]";
+      const name = (v.name || v.code).slice(0, 25);
+      return `${tag} ${name}  売上${yen(v.sales)}`;
+    });
+    const bfBody = r.uid("skbb");
+    r.textBox(sid, bfBody, CA.left + 0.12, gy + 0.32, beforeW - 0.24, rowH - 0.38);
+    r.setText(bfBody, variantLines.join("\n"));
+    r.styleText(bfBody, { fontSize: 8, color: T.textBlack });
+
+    // Arrow
+    const arrId = r.uid("ska");
+    r.textBox(sid, arrId, CA.left + beforeW + 0.05, gy + rowH * 0.25, arrowW, rowH * 0.5);
+    r.setText(arrId, "→");
+    r.styleText(arrId, { fontSize: 22, color: T.brand, bold: true });
+    r.alignText(arrId, "CENTER");
+
+    // After card
+    const afX = CA.left + beforeW + arrowW + 0.15;
+    const afBg = r.uid("skaf");
+    r.roundRect(sid, afBg, afX, gy, afterW, rowH);
+    r.fillShape(afBg, "E8F5E9");
+
+    const afTitle = r.uid("skat");
+    r.textBox(sid, afTitle, afX + 0.12, gy + 0.06, afterW - 0.24, 0.25);
+    r.setText(afTitle, "統合後: 1SKU");
+    r.styleText(afTitle, { fontSize: 9, color: T.success, bold: true });
+
+    const baseName = (g.baseName || g.base).slice(0, 25);
+    const totalSales = g.variants.reduce((s, v) => s + (v.sales || 0), 0);
+    const totalOrders = g.variants.reduce((s, v) => s + (v.orders || 0), 0);
+    const afterLines = [
+      `${baseName}`,
+      `売上合計: ${yen(totalSales)}`,
+      `受注合計: ${totalOrders}件`,
+      `レビュー・アクセスが1SKUに集約`,
+    ];
+    const afBody = r.uid("skab");
+    r.textBox(sid, afBody, afX + 0.12, gy + 0.32, afterW - 0.24, rowH - 0.38);
+    r.setText(afBody, afterLines.join("\n"));
+    r.styleText(afBody, { fontSize: 8, color: T.textBlack });
+  });
+
+  // Bottom message
+  const msgY = CA.top + 0.45 + groups.length * (rowH + 0.1) + 0.1;
+  if (msgY < CA.bottom - 0.5) {
+    const msgId = r.uid("skm");
+    r.textBox(sid, msgId, CA.left + 0.2, msgY, CA.w - 0.4, 0.45);
+    r.setText(msgId, "SKU統合により、分散していたレビュー・アクセスを1商品に集約。楽天SEO評価向上と検索順位改善が期待できます");
+    r.styleText(msgId, { fontSize: 11, color: T.brand, bold: true });
+    r.alignText(msgId, "CENTER");
+  }
 }
 
 module.exports = { generateReport };
 
 if (require.main === module) {
   const { fetchReportData } = require("../../fetch-data");
-  const targetMonth = process.argv[2] || "2026-04";
-  fetchReportData({ functionUrl: config.functionUrl, targetMonth }).then(data => {
+  const targetMonth = process.argv[2] || "2026-05";
+  fetchReportData({ storeId: "hyakufukudo", spreadsheetId: config.spreadsheetId, targetMonth }).then(data => {
     generateReport({ data, targetMonth }).catch(console.error);
   }).catch(console.error);
 }
