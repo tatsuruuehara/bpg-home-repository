@@ -1132,10 +1132,193 @@ function progressStatus(r, { items }) {
   });
 }
 
+// === KW Optimization Table ===
+function kwOptimizationTable(r, { kwOptimization = [], title = "■ RPP KW最適化 具体アクション", message = "" }) {
+  r.pn++;
+  const sid = r.newSlide("kw_opt");
+  r.contentSlide(sid, title);
+  const upKws = kwOptimization.filter(k => k.roas > 800).slice(0, 5);
+  const downKws = kwOptimization.filter(k => k.roas > 0 && k.roas < 400).slice(0, 5);
+  const removeKws = kwOptimization.filter(k => k.roas === 0 && k.spend > 300).slice(0, 3);
+  const allKws = [...upKws, ...downKws, ...removeKws];
+  const commentH = message ? 0.9 : 0;
+  const layout = safeTableLayout(allKws, { commentH, gap: 0.15 });
+  const header = ["商品", "KW", "現CPC", "推奨CPC", "広告費", "ROAS", "判定"];
+  const colW = [2.5, 2.8, 1.2, 1.2, 1.3, 1.2, 2.533];
+  const rows = allKws.map(k => {
+    const cpcDiff = k.recommendedCpc - k.cpc;
+    const cpcArrow = cpcDiff > 0 ? `${k.recommendedCpc}円(+${cpcDiff})` : cpcDiff < 0 ? `${k.recommendedCpc}円(${cpcDiff})` : "除外";
+    return [k.product, k.kw, `${k.cpc}円`, cpcArrow, yen(k.spend), k.roas > 0 ? pctFmt(k.roas) : "0%", k.judge];
+  });
+  const hFs = rows.length > 10 ? 8 : 9;
+  const dFs = rows.length > 10 ? 7 : 8;
+  const visibleRows = layout.visibleRows.length > 0 ? rows.slice(0, layout.visibleRows.length) : rows;
+  r.addTextTable(sid, CA.left, layout.tableY, CA.w, header.length, header, visibleRows, {
+    rh: layout.rh, headerFontSize: hFs, dataFontSize: dFs,
+    colWidths: colW,
+    colAlign: ["left", "left", "CENTER", "CENTER", "CENTER", "CENTER", "CENTER"],
+    cellColor: (ri, ci, val) => {
+      if (ci === 6) {
+        if (val.includes("↑")) return "E8F5E9";
+        if (val.includes("✕")) return "FFEBEE";
+        if (val.includes("↓")) return "FFF3E0";
+      }
+      return null;
+    },
+  });
+  if (message) r.addMessage(sid, message, CA.left + 0.2, layout.commentY, CA.w - 0.4, commentH);
+}
+
+// === SKU Consolidation Slide ===
+function skuConsolidation(r, { skuGroups = [], title = "■ SKU統合提案", message = "" }) {
+  r.pn++;
+  const sid = r.newSlide("sku");
+  r.contentSlide(sid, title);
+  const groups = skuGroups.slice(0, 6);
+  const commentH = message ? 0.9 : 0;
+  const gap = 0.15;
+  const availH = CA.h - (commentH > 0 ? commentH + gap : 0);
+  const cardH = Math.min(0.9, availH / Math.max(groups.length, 1) - 0.1);
+  const startY = CA.top + Math.max(0, (availH - groups.length * (cardH + 0.1)) / 2);
+
+  groups.forEach((g, i) => {
+    const py = startY + i * (cardH + 0.1);
+    const bgId = r.uid("skubg");
+    r.roundRect(sid, bgId, CA.left, py, CA.w, cardH, 0.08);
+    r.fillShape(bgId, "F8F9FC");
+
+    const beforeText = g.variants.map(v => {
+      const suffix = v.isSS ? "[SS]" : v.isMedama ? "[目玉]" : "[通常]";
+      return `${suffix} ${v.name || v.code}（売上${yen(v.sales)}）`;
+    }).join("\n");
+
+    const bId = r.uid("skub");
+    r.textBox(sid, bId, CA.left + 0.15, py + 0.05, 5.5, cardH - 0.1);
+    r.setText(bId, `統合前: ${g.variantCount}SKU\n${beforeText}`);
+    r.styleText(bId, { fontSize: 8, color: T.label });
+
+    const arrowId = r.uid("arr");
+    r.textBox(sid, arrowId, 6.0, py + cardH * 0.2, 0.8, cardH * 0.6);
+    r.setText(arrowId, "→");
+    r.styleText(arrowId, { fontSize: 20, color: T.orange, bold: true });
+    r.alignText(arrowId, "CENTER");
+
+    const aId = r.uid("skua");
+    r.textBox(sid, aId, 7.0, py + 0.05, 5.9, cardH - 0.1);
+    r.setText(aId, `統合後: 1SKU\n${g.baseName}\n合計売上: ${yen(g.totalSales)} / 注文: ${numFmt(g.totalOrders)}件\nレビュー集約でSEO効果UP`);
+    r.styleText(aId, { fontSize: 8, color: T.brand, bold: false });
+  });
+
+  if (message) {
+    const commentY = startY + groups.length * (cardH + 0.1) + gap;
+    r.addMessage(sid, message, CA.left + 0.2, commentY, CA.w - 0.4, commentH);
+  }
+}
+
+// === LP Comparison Slide ===
+function lpComparison(r, { screenshots = [], title = "■ LP改善ポイント", improvements = [] }) {
+  r.pn++;
+  const sid = r.newSlide("lp");
+  r.contentSlide(sid, title);
+  const ownShots = screenshots.filter(s => !s.isCompetitor).slice(0, 2);
+  const compShots = screenshots.filter(s => s.isCompetitor).slice(0, 1);
+  const allShots = [...ownShots, ...compShots];
+  const imgW = allShots.length > 0 ? Math.min(3.5, (CA.w - 0.5) / allShots.length) : 3.5;
+  const imgH = 4.0;
+  const startX = CA.left + (CA.w - allShots.length * (imgW + 0.2)) / 2;
+
+  allShots.forEach((shot, i) => {
+    const px = startX + i * (imgW + 0.2);
+    if (shot.heroUrl) {
+      const imgId = r.uid("lpimg");
+      r.addImage(sid, imgId, shot.heroUrl, px, CA.top, imgW, imgH);
+    } else {
+      const phId = r.uid("lpph");
+      r.roundRect(sid, phId, px, CA.top, imgW, imgH, 0.1);
+      r.fillShape(phId, "F0F0F0");
+      const phTxt = r.uid("lptxt");
+      r.textBox(sid, phTxt, px, CA.top + imgH * 0.4, imgW, 0.5);
+      r.setText(phTxt, shot.isCompetitor ? `競合: ${shot.name}` : shot.name || shot.code);
+      r.styleText(phTxt, { fontSize: 10, color: T.label });
+      r.alignText(phTxt, "CENTER");
+    }
+    const capId = r.uid("cap");
+    r.textBox(sid, capId, px, CA.top + imgH + 0.05, imgW, 0.3);
+    r.setText(capId, shot.isCompetitor ? `競合参考: ${shot.name}` : `自社: ${shot.name || shot.code}`);
+    r.styleText(capId, { fontSize: 8, color: T.label });
+    r.alignText(capId, "CENTER");
+  });
+
+  if (improvements.length > 0) {
+    const bulletY = CA.top + imgH + 0.5;
+    const bulletH = CA.bottom - bulletY - 0.2;
+    const text = improvements.map((imp, i) => `${i + 1}. ${imp}`).join("\n");
+    const bId = r.uid("lpimp");
+    r.textBox(sid, bId, CA.left, bulletY, CA.w, bulletH);
+    r.setText(bId, text);
+    r.styleText(bId, { fontSize: 10, color: T.textBlack });
+  }
+}
+
+// === LP Improvement Detail ===
+function lpImprovementDetail(r, { productName, issues = [], actions = [], screenshots = [] }) {
+  r.pn++;
+  const sid = r.newSlide("lpdet");
+  r.contentSlide(sid, `■ LP改善詳細: ${productName}`);
+  const shot = screenshots.find(s => !s.isCompetitor);
+  const compShot = screenshots.find(s => s.isCompetitor);
+  const hasImages = shot?.heroUrl || compShot?.heroUrl;
+
+  if (hasImages) {
+    const imgW = 3.0;
+    const imgH = 3.8;
+    if (shot?.heroUrl) {
+      const imgId = r.uid("lpdimg");
+      r.addImage(sid, imgId, shot.heroUrl, CA.left, CA.top, imgW, imgH);
+      const capId = r.uid("lpdcap");
+      r.textBox(sid, capId, CA.left, CA.top + imgH + 0.05, imgW, 0.25);
+      r.setText(capId, "現状LP（スマホ）");
+      r.styleText(capId, { fontSize: 8, color: T.label });
+      r.alignText(capId, "CENTER");
+    }
+    if (compShot?.heroUrl) {
+      const cImgId = r.uid("lpcimg");
+      r.addImage(sid, cImgId, compShot.heroUrl, CA.left + 3.3, CA.top, imgW, imgH);
+      const cCapId = r.uid("lpccap");
+      r.textBox(sid, cCapId, CA.left + 3.3, CA.top + imgH + 0.05, imgW, 0.25);
+      r.setText(cCapId, "競合参考LP");
+      r.styleText(cCapId, { fontSize: 8, color: T.label });
+      r.alignText(cCapId, "CENTER");
+    }
+    const textX = hasImages ? 6.8 : CA.left;
+    const textW = CA.w - (hasImages ? 6.5 : 0);
+    const issueText = issues.map((is, i) => `${i + 1}. ${is}`).join("\n");
+    const isId = r.uid("lpdis");
+    r.textBox(sid, isId, textX, CA.top, textW, 2.0);
+    r.setText(isId, `課題:\n${issueText}`);
+    r.styleText(isId, { fontSize: 9, color: T.negative });
+
+    const actionText = actions.map((ac, i) => `${i + 1}. ${ac}`).join("\n");
+    const acId = r.uid("lpdac");
+    r.textBox(sid, acId, textX, CA.top + 2.2, textW, 2.5);
+    r.setText(acId, `改善アクション:\n${actionText}`);
+    r.styleText(acId, { fontSize: 9, color: T.brand });
+  } else {
+    const issueText = issues.map((is, i) => `${i + 1}. ${is}`).join("\n");
+    const actionText = actions.map((ac, i) => `${i + 1}. ${ac}`).join("\n");
+    const allText = `課題:\n${issueText}\n\n改善アクション:\n${actionText}`;
+    const tId = r.uid("lpdall");
+    r.textBox(sid, tId, CA.left, CA.top + 0.3, CA.w, CA.h - 0.6);
+    r.setText(tId, allText);
+    r.styleText(tId, { fontSize: 11, color: T.textBlack });
+  }
+}
+
 module.exports = {
   cover, agenda, section, monthlyProgress,
   yoyBarChart, lineChart, kpiSlide, dailyBarChart,
   newRepeatCards, productTable, rppSummary, dataTableSlide,
   crmCards, strategyList, strategyDetail, schedule, progressStatus,
   proposalOverview, proposalHighlight, proposalDetailWac,
+  kwOptimizationTable, skuConsolidation, lpComparison, lpImprovementDetail,
 };

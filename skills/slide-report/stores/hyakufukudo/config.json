@@ -1,0 +1,20 @@
+{
+  "storeId": "hyakufukudo",
+  "rakutenShopId": "hyakufukudo",
+  "clientName": "百福堂",
+  "functionUrl": "https://fetchrppreport-4wjdy5couq-an.a.run.app",
+  "spreadsheetId": "1V-CgRs9xpjbbaqb3OasgiCEYxfXP7_bpNsZFso-eiZI",
+  "slidesFileId": "1Z_2hpDWfAdv3XReiAnSrsQP-w3AnfxKGUoQYSe8920w",
+  "monthlyTarget": 8000000,
+  "adBudgetTarget": 200000,
+  "adSalesTarget": 1600000,
+  "orgSalesTarget": 6400000,
+  "roasTarget": 800,
+  "slackChannel": "bp_a_百福堂_海鮮_シェフ沼",
+  "calendarKeywords": ["百福堂", "hyakufukudo"],
+  "theme": "cards",
+  "coverTitle": "{clientName}様 {month}月度 定例報告書",
+  "footerText": "Local E-commerce & Marketing Company",
+  "logo": "assets/cards_logo.png",
+  "driveFolderId": "1SSVCAdjusj1_ueTFXhC_TRP0pfOoQeWg"
+}

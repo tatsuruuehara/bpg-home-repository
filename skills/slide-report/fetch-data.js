@@ -511,7 +511,52 @@ function transformData(D, targetMonth, monthsBack = 13) {
 
   const targets = (D.monthlyTargets || {})[targetMonth] || {};
 
-  return { targetMonth, monthlyData, daily, eventMap, products, rpp, productBidding, kwHighROAS, kwLowROAS, mail, line, targets };
+  // === SKU grouping analysis ===
+  const masterEntries = Object.entries(D.masterProducts || {});
+  const skuBases = {};
+  masterEntries.forEach(([code, name]) => {
+    const base = code.replace(/_(ss|medama)$/, "");
+    if (!skuBases[base]) skuBases[base] = [];
+    skuBases[base].push({ code, name, isSS: /_ss$/.test(code), isMedama: /_medama$/.test(code), isBase: code === base });
+  });
+  const skuGroups = Object.entries(skuBases)
+    .filter(([, variants]) => variants.length > 1)
+    .map(([base, variants]) => {
+      const productSales = variants.map(v => {
+        const p = products.find(pr => pr.code === v.code);
+        return { ...v, sales: p ? p.sales : 0, orders: p ? p.orders : 0, access: p ? p.access : 0 };
+      });
+      const totalSales = productSales.reduce((s, v) => s + v.sales, 0);
+      const totalOrders = productSales.reduce((s, v) => s + v.orders, 0);
+      const baseName = variants.find(v => v.isBase)?.name || variants[0].name;
+      return { base, baseName: shortenName(baseName), variants: productSales, totalSales, totalOrders, variantCount: variants.length };
+    })
+    .sort((a, b) => b.totalSales - a.totalSales);
+
+  // === KW optimization recommendations ===
+  const curMonth = monthlyData[monthlyData.length - 1] || {};
+  const kwOptimization = kwList.filter(k => k.clicks >= 3).map(k => {
+    const avgUnitPrice = curMonth.unitPrice || 5000;
+    const avgCvr = (curMonth.cvr || 3) / 100;
+    let recommendedCpc = k.cpc;
+    let action = k.judge;
+    let reason = "";
+    if (k.roas > 800) {
+      recommendedCpc = Math.min(Math.round(k.cpc * 1.3), Math.round(avgUnitPrice * avgCvr / 3.5));
+      reason = `ROAS ${k.roas}%で引上げ余地あり。CPC ${k.cpc}円→${recommendedCpc}円`;
+    } else if (k.roas >= 400) {
+      reason = `ROAS ${k.roas}%で適正範囲。現状CPC ${k.cpc}円を維持`;
+    } else if (k.roas >= 200) {
+      recommendedCpc = Math.max(Math.round(k.cpc * 0.7), 10);
+      reason = `ROAS ${k.roas}%で効率低下。CPC ${k.cpc}円→${recommendedCpc}円に引下げ`;
+    } else {
+      recommendedCpc = 0;
+      reason = k.cost > 300 ? `ROAS ${k.roas}%、広告費${k.spend}円消化で除外推奨` : `ROAS ${k.roas}%、少額のため様子見`;
+    }
+    return { ...k, recommendedCpc, action, reason };
+  }).sort((a, b) => b.roas - a.roas);
+
+  return { targetMonth, monthlyData, daily, eventMap, products, rpp, productBidding, kwHighROAS, kwLowROAS, kwOptimization, skuGroups, mail, line, targets };
 }
 
 async function refreshData(functionUrl, targetMonth) {

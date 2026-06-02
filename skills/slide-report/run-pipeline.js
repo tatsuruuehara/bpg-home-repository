@@ -132,6 +132,24 @@ async function run() {
     console.log("[2/4] ANTHROPIC_API_KEY未設定 — AI分析スキップ（テンプレート使用）\n");
   }
 
+  // Step 2.5: LP Screenshot capture (optional)
+  let screenshots = [];
+  if (process.env.CAPTURE_LP !== "0" && data.products && data.products.length > 0) {
+    console.log("[2.5] LP スクリーンショット取得中...");
+    try {
+      const { captureProductPages } = require("./capture-pages");
+      const shopId = config.rakutenShopId || config.storeId;
+      screenshots = await captureProductPages({
+        products: data.products.slice(0, 2),
+        shopId,
+        maxProducts: 2,
+      });
+      console.log(`  → ${screenshots.length}ページ取得完了\n`);
+    } catch (err) {
+      console.warn(`  → LPスクショスキップ: ${err.message}\n`);
+    }
+  }
+
   // Step 3→4: Generate slides + QA with orchestrator retry loop
   const { generateReport } = require(`./stores/${store}/generate`);
   let url = null;
@@ -144,7 +162,7 @@ async function run() {
 
     // Step 3: Generate slides
     console.log(`[3/4] Google Slides生成中...`);
-    url = await generateReport({ data, targetMonth, analysis });
+    url = await generateReport({ data, targetMonth, analysis, screenshots });
 
     // Step 4: Quality check (quality-checker + slide-designer)
     const presId = url.match(/\/d\/([^/]+)/)?.[1];
