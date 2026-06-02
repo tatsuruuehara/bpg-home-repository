@@ -95,15 +95,22 @@ def _get_system_prompt():
 
 
 def _call_claude(prompt):
-    """Call Claude Code CLI and return the response text."""
+    """Call Claude Code CLI with optimized flags."""
     system = _get_system_prompt()
     full_prompt = f"{system}\n\n---\n\n{prompt}"
 
     result = subprocess.run(
-        [CLAUDE_CMD, "-p", full_prompt, "--output-format", "text"],
+        [
+            CLAUDE_CMD, "-p", full_prompt,
+            "--output-format", "text",
+            "--model", "claude-sonnet-4-6",
+            "--max-turns", "1",
+            "--no-markdown",
+        ],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=60,
+        env={**__import__("os").environ, "DISABLE_PROMPT_CACHING": "1"},
     )
 
     if result.returncode != 0:
@@ -115,7 +122,7 @@ def _call_claude(prompt):
 
 def generate_response(question, user_name=None, channel_context=None):
     """Generate a response using RAG."""
-    search_results = knowledge_base.search(question, n_results=10)
+    search_results = knowledge_base.search(question, n_results=5)
 
     context_parts = []
     sources = set()
@@ -124,7 +131,8 @@ def generate_response(question, user_name=None, channel_context=None):
         meta = result["metadata"]
         ch_name = meta.get("channel_name")
         source_label = f"#{ch_name}" if ch_name else meta.get("file_name", "")
-        context_parts.append(f"【{source_label}】\n{result['text']}")
+        text = result["text"][:800]
+        context_parts.append(f"【{source_label}】\n{text}")
         sources.add(source_label)
 
     context_block = "\n\n---\n\n".join(context_parts) if context_parts else "（関連するドキュメントが見つかりませんでした）"
