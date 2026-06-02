@@ -15,16 +15,12 @@
 // タスクシートのGID（スプレッドシートURLの #gid= の値）
 const TASK_SHEET_GID = 0; // ← 自分のシートGIDに変更
 
-// Slack Incoming Webhook URL
-// https://api.slack.com/apps → Incoming Webhooks から取得
-const SLACK_WEBHOOK_URL = 'YOUR_SLACK_WEBHOOK_URL';
-
-// Slack Bot Token（xoxb-...）
-// https://api.slack.com/apps → OAuth & Permissions から取得
-const SLACK_BOT_TOKEN = 'YOUR_SLACK_BOT_TOKEN';
-
-// 業務報告を投稿するSlackチャンネルID
-const SLACK_CHANNEL_ID = 'YOUR_SLACK_CHANNEL_ID';
+// Slack設定 — Apps Script「プロジェクトの設定」→「スクリプトプロパティ」で設定
+// SLACK_WEBHOOK_URL, SLACK_BOT_TOKEN, SLACK_CHANNEL_ID
+const PROPS = PropertiesService.getScriptProperties();
+const SLACK_WEBHOOK_URL = PROPS.getProperty('SLACK_WEBHOOK_URL') || '';
+const SLACK_BOT_TOKEN = PROPS.getProperty('SLACK_BOT_TOKEN') || '';
+const SLACK_CHANNEL_ID = PROPS.getProperty('SLACK_CHANNEL_ID') || '';
 
 // 業務報告時のメンション（@here / @channel / @グループ名 / 空文字で無効）
 const SLACK_MENTION = '@here';
