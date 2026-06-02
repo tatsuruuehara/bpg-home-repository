@@ -21,7 +21,7 @@ RATE_LIMIT_DELAY = 1.2
 
 
 def get_client():
-    return WebClient(token=config.SLACK_BOT_TOKEN)
+    return WebClient(token=config.SLACK_BOT_TOKEN, timeout=60)
 
 
 def list_channels(client):
@@ -68,7 +68,17 @@ def fetch_channel_messages(client, channel_id, channel_name, oldest=None):
             if cursor:
                 kwargs["cursor"] = cursor
 
-            resp = client.conversations_history(**kwargs)
+            for attempt in range(3):
+                try:
+                    resp = client.conversations_history(**kwargs)
+                    break
+                except Exception as retry_err:
+                    if attempt < 2:
+                        logger.debug(f"  Retry {attempt+1} for #{channel_name}: {retry_err}")
+                        time.sleep(3)
+                    else:
+                        raise retry_err
+
             batch = resp.get("messages", [])
             messages.extend(batch)
 

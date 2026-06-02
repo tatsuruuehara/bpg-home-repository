@@ -118,8 +118,37 @@ def _periodic_sync():
         _run_sync(days_back=7)
 
 
+def _auto_join_channels(client):
+    """Auto-join channels matching CHANNEL_PATTERN."""
+    pattern = config.CHANNEL_PATTERN
+    try:
+        resp = client.conversations_list(types="public_channel", limit=200, exclude_archived=True)
+        channels = resp.get("channels", [])
+        joined = 0
+        for ch in channels:
+            if ch.get("is_member"):
+                continue
+            if pattern == "*" or pattern.lower() in ch["name"].lower():
+                try:
+                    client.conversations_join(channel=ch["id"])
+                    joined += 1
+                    logger.info(f"  Auto-joined: #{ch['name']}")
+                    time.sleep(0.5)
+                except Exception:
+                    pass
+        logger.info(f"Auto-join complete: {joined} new channels (pattern: '{pattern}')")
+    except Exception as e:
+        logger.error(f"Auto-join failed: {e}")
+
+
 def initial_setup():
-    """Run initial sync if knowledge base is empty."""
+    """Auto-join channels and run initial sync."""
+    from slack_sdk import WebClient
+    client = WebClient(token=config.SLACK_BOT_TOKEN)
+
+    logger.info("Auto-joining target channels...")
+    _auto_join_channels(client)
+
     stats = knowledge_base.get_stats()
     if stats["total_chunks"] == 0:
         logger.info("Knowledge base is empty. Running initial full sync from Slack API...")
