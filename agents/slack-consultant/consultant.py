@@ -65,9 +65,55 @@ def _call_gemini(prompt):
         raise
 
 
+KEYWORD_CHANNEL_MAP = {
+    "関西酵素": "kansaikoso",
+    "ベルーナ": "belluna",
+    "スピック": "spic",
+    "リポc": "spic",
+    "百福堂": "hyakufukudo",
+    "和牛セレブ": "wagyu",
+    "銀座華茶": "hanacha",
+    "エゾボリック": "ezobolic",
+    "ネルス": "nelse",
+    "ラブクロム": "lovechorme",
+    "ファーマフーズ": "pharma",
+    "一関": "ichinoseki",
+    "白糠": "shiranuka",
+    "常総": "joso",
+    "カタン": "katan",
+    "中島大祥堂": "nakajima",
+    "メンマ": "menma",
+    "登別": "noboribetsu",
+    "武内製薬": "takeuchi",
+    "アイセイ": "aisei",
+    "liena": "liena",
+    "her lip": "herlipto",
+    "rosier": "rosier",
+    "ソースネクスト": "sourcenext",
+}
+
+
+def _detect_channel_filter(question):
+    """Detect if question mentions a specific client/channel."""
+    q_lower = question.lower()
+    for keyword, pattern in KEYWORD_CHANNEL_MAP.items():
+        if keyword.lower() in q_lower:
+            return pattern
+    return None
+
+
 def generate_response(question, user_name=None, channel_context=None):
-    """Generate a response using RAG."""
-    search_results = knowledge_base.search(question, n_results=5)
+    """Generate a response using RAG with smart channel filtering."""
+    channel_filter = _detect_channel_filter(question)
+
+    if channel_filter:
+        search_results = knowledge_base.search(question, n_results=8)
+        relevant = [r for r in search_results if channel_filter in (r["metadata"].get("file_name", "") + r["metadata"].get("channel_name", "")).lower()]
+        if not relevant:
+            relevant = search_results[:3]
+        search_results = relevant[:5]
+    else:
+        search_results = knowledge_base.search(question, n_results=5)
 
     context_parts = []
     sources = set()
@@ -84,6 +130,7 @@ def generate_response(question, user_name=None, channel_context=None):
     user_label = f"{user_name}さん" if user_name else "クライアント"
 
     prompt = f"""以下の社内ナレッジを参照して、{user_label}からの質問に回答してください。
+参照ナレッジに含まれる情報のみで回答し、関係ないソースの情報は使わないでください。
 
 参照ナレッジ
 {context_block}
