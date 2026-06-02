@@ -53,9 +53,15 @@ async function analyzeData({ data, config, targetMonth, brandContext }) {
   };
 
   const analysisTeamPrompt = loadAgentPrompt("rakuten-analysis-team");
+  const productResearchPrompt = loadAgentPrompt("rakuten-product-research-team");
+  const competitorResearchPrompt = loadAgentPrompt("competitor-research-team");
+  const strategyTeamPrompt = loadAgentPrompt("rakuten-strategy-team");
 
   const systemPrompt = [
     analysisTeamPrompt,
+    productResearchPrompt ? `\n---\n# 商品リサーチ観点（rakuten-product-research-team）\n${productResearchPrompt}` : "",
+    competitorResearchPrompt ? `\n---\n# 競合分析観点（competitor-research-team）\n${competitorResearchPrompt}` : "",
+    strategyTeamPrompt ? `\n---\n# 戦略提案観点（rakuten-strategy-team）\n${strategyTeamPrompt}` : "",
     brandContext ? `\n---\n# 店舗コンテキスト（store-agent）\n${JSON.stringify(brandContext)}` : "",
   ].filter(Boolean).join("\n");
 
